@@ -842,6 +842,13 @@ describe("delegatedSubThreadsByParent", () => {
     expect(childrenOf([later, first])).toEqual([first.id, later.id]);
   });
 
+  it("keys a parent whose id ends in :fork intact", () => {
+    const fork = { environmentId, threadId: ThreadId.make("thread-parent:fork") };
+    const task = taskOf("task", { delegatedFrom: { ...fork, title: "Fork" } });
+    const byParent = delegatedSubThreadsByParent([task], new Set([keyOf(task)]));
+    expect([...byParent.keys()]).toEqual([threadKey(fork)]);
+  });
+
   it("leaves a task whose parent is not listed to its own top-level row", () => {
     const task = taskOf("task");
     expect(childrenOf([task], [])).toEqual([]);

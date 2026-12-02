@@ -265,13 +265,13 @@ export function sidebarTopicLinks(
 /** The key of the listed expert whose topic a thread is; see `resolveThreadTopicOf`. */
 export function resolveSidebarTopicOf(input: {
   readonly thread: Pick<SidebarThreadSummary, "environmentId" | "id"> & {
-    readonly source: Pick<ThreadTopicLinks, "launchedBy">;
+    readonly source: Pick<ThreadTopicLinks, "launchedBy" | "delegatedFrom">;
   };
   readonly expertKeys: ReadonlySet<string>;
   readonly links: ReadonlyMap<string, ThreadTopicLinks>;
 }): string | null {
   const { thread, expertKeys, links } = input;
-  if (thread.source.launchedBy === undefined) return null;
+  if (thread.source.launchedBy == null && thread.source.delegatedFrom == null) return null;
   const expert = resolveThreadTopicOf({
     ref: scopeThreadRef(thread.environmentId, thread.id),
     thread: thread.source,

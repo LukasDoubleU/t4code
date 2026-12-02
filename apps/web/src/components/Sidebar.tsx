@@ -379,6 +379,7 @@ const sidebarProviderEntriesAtom = Atom.make((get) => {
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
 const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
 const NO_LOCAL_VISITS: Readonly<Record<string, string>> = {};
+const NO_THREAD_KEYS: ReadonlySet<string> = new Set();
 const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const SETTLED_TAIL_INITIAL_COUNT = 10;
@@ -549,19 +550,6 @@ function useSidebarThreads(input: {
     keepEmptyFolders: keepEmpty,
   } = input;
   const { sort: threadSort, grouping } = useClientSettings(selectSidebarViewOptions);
-  const subThreadsByParent = delegatedSubThreadsByParent(threads, delegatedUnderParent, {
-    openThreadKey: routeRowThreadKey,
-    keyOf: scopedThreadKey,
-  });
-  // An open sub-thread shows under its parent's row, so folded lists keep that row.
-  const routeThread =
-    routeRowThreadKey === null
-      ? undefined
-      : threads.find((thread) => threadShellKey(thread) === routeRowThreadKey);
-  const routeParent =
-    routeThread === undefined ? null : subThreadParentRef(routeThread, delegatedUnderParent);
-  const routeListedKey = routeParent === null ? routeRowThreadKey : scopedThreadKey(routeParent);
-  const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeListedKey;
   // Folders already separate the work, so only the flat list has a Working shelf.
   const workingShelfEnabled =
     useClientSettings((s) => s.sidebarWorkingShelfEnabled) && grouping === "none";
@@ -650,6 +638,26 @@ function useSidebarThreads(input: {
     snoozedThreads,
     settledThreads,
   } = partition;
+  // A task another environment runs for an expert is one of its topics; under any other
+  // row it is a sub-thread right below that row.
+  const pinnedKeys = new Set(pinnedThreads.map(threadShellKey));
+  const subThreadsByParent = new Map(
+    [
+      ...delegatedSubThreadsByParent(threads, delegatedUnderParent, {
+        openThreadKey: routeRowThreadKey,
+        keyOf: scopedThreadKey,
+      }),
+    ].filter(([parentKey]) => !pinnedKeys.has(parentKey)),
+  );
+  // An open sub-thread shows under its parent's row, so folded lists keep that row.
+  const routeParentKey =
+    routeRowThreadKey === null
+      ? undefined
+      : [...subThreadsByParent].find(([, children]) =>
+          children.some((child) => threadShellKey(child) === routeRowThreadKey),
+        )?.[0];
+  const routeListedKey = routeParentKey ?? routeRowThreadKey;
+  const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeListedKey;
   const experts = resolveSidebarExpertsSection({
     pinned: pinnedThreads,
     topicsByExpert,
@@ -848,7 +856,23 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
       now: preciseNow,
       localLastVisitedAt: localLastVisitedAtById[threadShellKey(thread)],
     });
-  const visible = filterSidebarV2VisibleThreads(threads, scopedProjectKeys, delegatedUnderParent);
+  const listed = filterSidebarV2VisibleThreads(threads, scopedProjectKeys, delegatedUnderParent);
+  // A task another environment runs for an expert is listed as that expert's topic.
+  const listedPinnedKeys = new Set(
+    listed.filter((thread) => thread.pinnedAt != null).map(threadShellKey),
+  );
+  const expertTasks =
+    listedPinnedKeys.size === 0
+      ? []
+      : filterSidebarV2VisibleThreads(
+          threads.filter((thread) => {
+            const parent = subThreadParentRef(thread, delegatedUnderParent);
+            return parent !== null && listedPinnedKeys.has(scopedThreadKey(parent));
+          }),
+          scopedProjectKeys,
+          NO_THREAD_KEYS,
+        );
+  const visible = expertTasks.length === 0 ? listed : [...listed, ...expertTasks];
   const inboxObservation = inboxReturns.observe(workingShelfEnabled ? threads : null);
   const pinned: EnvironmentThreadShell[] = [];
   const active: EnvironmentThreadShell[] = [];

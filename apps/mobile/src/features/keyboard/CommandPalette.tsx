@@ -9,8 +9,11 @@ import {
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
 } from "@t3tools/client-runtime/state/thread-search";
-import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import { isUserPinnedThread, THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
+import {
+  isListedThreadLineage,
+  isUserPinnedThread,
+  THREAD_JUMP_KEYBINDING_COMMANDS,
+} from "@t3tools/contracts";
 import {
   foldSearchQuery,
   PALETTE_MESSAGE_LIMIT,
@@ -46,7 +49,6 @@ import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useNativeLayoutMetrics } from "../../native/native-layout-metrics";
 import { T3KeyboardCommands } from "../../native/T3KeyboardCommands";
 import {
-  useDelegatedUnderParent,
   useProjects,
   useServerConfigs,
   useThreadShell,
@@ -234,7 +236,6 @@ export function CommandPalette(props: {
   const runCommand = props.onCommand;
   const projects = useProjects();
   const threads = useVisibleThreadShells();
-  const delegatedUnderParent = useDelegatedUnderParent();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
   const activeThread = useThreadShell(activeThreadRef);
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
@@ -476,12 +477,8 @@ export function CommandPalette(props: {
     const threadItems: CommandPaletteItem[] = threads
       .filter(
         (thread) =>
-          thread.archivedAt === null &&
-          !isShownUnderParent(
-            { environmentId: thread.environmentId, threadId: thread.id },
-            thread.lineage,
-            delegatedUnderParent,
-          ),
+          // A task a linked environment runs has a row of its own; subagents open from their parent.
+          thread.archivedAt === null && isListedThreadLineage(thread.lineage),
       )
       .map((thread) => {
         const project = projectByKey.get(scopedProjectKey(thread.environmentId, thread.projectId));
@@ -531,7 +528,6 @@ export function CommandPalette(props: {
     selectDetail,
     startTriage,
     threads,
-    delegatedUnderParent,
     triageEnvironmentId,
     gt,
   ]);

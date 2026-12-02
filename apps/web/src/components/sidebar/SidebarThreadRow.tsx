@@ -688,7 +688,18 @@ type SidebarThreadRowProps = {
   // "folder" is a one-line row inside a boring sidebar project folder; "folder-multiline"
   // adds the card's environment and PR line under it. "group" is a row inside a machine or
   // status folder, which keeps the project's icon.
-  variant: "card" | "expert" | "topic" | "slim" | "folder" | "folder-multiline" | "group";
+  // "subthread" is a task another environment runs for the row above it, nested under that row.
+  variant:
+    | "card"
+    | "expert"
+    | "topic"
+    | "subthread"
+    | "slim"
+    | "folder"
+    | "folder-multiline"
+    | "group";
+  // A sub-thread in a folder indents past the folder rows' own inset.
+  inFolder?: boolean | undefined;
   navigationParent?: string | undefined;
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
@@ -1055,7 +1066,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
       branchMismatch={branchMismatch}
       terminalStatus={terminalStatus}
       terminalProcessCount={terminalProcessCount}
-      pullRequest={variant === "expert" || variant === "topic" ? prStatus : null}
+      pullRequest={
+        variant === "expert" || variant === "topic" || variant === "subthread" ? prStatus : null
+      }
       memoryThreadRef={variant === "expert" && props.isPinned ? threadRef : null}
       runningStatus={
         variant !== "card" && runStatus !== null ? { topStatus: runStatus, status } : null
@@ -1302,7 +1315,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
         "flex-1 text-start text-sm transition-opacity motion-reduce:transition-none",
         // A one-line expert row keeps enough of its title to tell which expert
         // it is; the icons between the title and the status give way first.
-        variant === "expert" || variant === "topic" ? "min-w-[10ch]" : "min-w-0",
+        variant === "expert" || variant === "topic" || variant === "subthread"
+          ? "min-w-[10ch]"
+          : "min-w-0",
         shouldRecede ? "font-normal" : "font-medium",
         isRegeneratingTitle
           ? "relative truncate text-muted-foreground"
@@ -1543,7 +1558,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
     </span>
   ) : null;
 
-  if (variant === "expert" || variant === "topic") {
+  if (variant === "expert" || variant === "topic" || variant === "subthread") {
     const topicsToggle =
       props.topicCount > 0 ? (
         <button
@@ -1587,12 +1602,13 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowP
                 data-sidebar-parent={props.navigationParent}
                 aria-label={accessibility.label}
                 aria-current={accessibility.current}
-                data-testid={variant === "topic" ? "sidebar-row-topic" : "sidebar-row-expert"}
+                data-testid={variant === "expert" ? "sidebar-row-expert" : `sidebar-row-${variant}`}
                 aria-busy={isRegeneratingTitle || undefined}
                 className={cn(
                   rowSurfaceClassName,
                   "flex h-7 items-center gap-1.5 px-2.5",
                   variant === "topic" && "pl-7",
+                  variant === "subthread" && (props.inFolder === true ? "ps-12" : "pl-7"),
                 )}
                 onClick={handleClick}
                 onDoubleClick={handleDoubleClick}

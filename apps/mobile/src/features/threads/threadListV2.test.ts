@@ -407,6 +407,32 @@ describe("getThreadListV2OrderedSection", () => {
 });
 
 describe("buildThreadListV2Items", () => {
+  it("nests a task another environment runs right below its parent's row", () => {
+    const task = makeThread({
+      id: ThreadId.make("task"),
+      title: "Task",
+      environmentId: EnvironmentId.make("environment-2"),
+      hasPendingUserInput: true,
+    });
+    const layout = buildThreadListV2Items({
+      threads: [
+        makeThread({ id: ThreadId.make("parent"), title: "Parent", activeOrderKey: "a" }),
+        makeThread({ id: ThreadId.make("other"), title: "Other", activeOrderKey: "b" }),
+      ],
+      subThreadsByParent: new Map([[`${environmentId}:parent`, [task]]]),
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+    });
+    expect(
+      layout.items.map((item) => [item.thread.id, item.variant, item.nested === true]),
+    ).toEqual([
+      ["parent", "card", false],
+      ["task", "card", true],
+      ["other", "card", false],
+    ]);
+  });
+
   it("hides snoozed threads and counts them — visibility parity with web", () => {
     const layout = buildThreadListV2Items({
       threads: [

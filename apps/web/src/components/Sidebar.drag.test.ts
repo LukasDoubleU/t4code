@@ -317,6 +317,22 @@ describe("sidebar drag projection", () => {
     expect(preview(input, "p1", "a1").get("t1")).toEqual({ ...stationary, scaleY: 0 });
   });
 
+  it("moves a sub-thread with its row into another section", () => {
+    const items = [
+      pinnedHeader,
+      thread("p1", "pinned"),
+      divider,
+      thread("a1", "active"),
+      thread("c1", "subthread"),
+      thread("a2", "active"),
+      settledHeader,
+    ];
+    const moved = preview({ items, settledOrder: [], settledExpanded: true }, "a1", "p1");
+    // a1 takes p1's place as a 28px expert row, and c1 stays right under it, above p1.
+    expect(moved.get("c1")).toEqual({ ...stationary, y: 101 + 28 + 1 - 214 });
+    expect(moved.get("p1")).toEqual({ ...stationary, y: 130 + 36 + 1 - 101 });
+  });
+
   it("keeps the pinned header above the gap when a lower pin moves to the top", () => {
     const result = preview(
       { items: pinned, settledOrder: [], settledExpanded: true },

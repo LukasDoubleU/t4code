@@ -129,6 +129,7 @@ export function createSidebarSortingStrategy(input: {
     const groups: Record<SidebarSection, ThreadItem[]> = {
       pinned: [],
       topic: [],
+      subthread: [],
       active: [],
       working: [],
       background: [],
@@ -139,15 +140,17 @@ export function createSidebarSortingStrategy(input: {
     let expertHeight = input.expertHeight;
     let slimHeight = input.slimHeight;
     let headerScale: number | undefined;
-    // A topic row follows its expert's row, and moves with it.
-    const topicsByExpert = new Map<string, ThreadItem[]>();
-    let expertKey: string | undefined;
+    // A topic or sub-thread row follows the row it sits under, and moves with it.
+    const followersByOwner = new Map<string, ThreadItem[]>();
+    let ownerKey: string | undefined;
     for (const [index, item] of items.entries()) {
-      if (item.kind === "thread" && item.section === "pinned") expertKey = item.key;
-      if (item.kind === "thread" && item.section === "topic" && expertKey !== undefined) {
-        const topics = topicsByExpert.get(expertKey);
-        if (topics) topics.push(item);
-        else topicsByExpert.set(expertKey, [item]);
+      if (item.kind === "thread") {
+        if (item.section !== "topic" && item.section !== "subthread") ownerKey = item.key;
+        else if (ownerKey !== undefined) {
+          const followers = followersByOwner.get(ownerKey);
+          if (followers) followers.push(item);
+          else followersByOwner.set(ownerKey, [item]);
+        }
       }
       if (item.kind === "marker") {
         if (isShelfHeader(item)) {
@@ -158,8 +161,9 @@ export function createSidebarSortingStrategy(input: {
       }
       const variant = resolveSidebarRowVariant(item.section);
       if (variant === "card") cardHeight ??= rects[index]?.height;
-      else if (variant === "expert" || variant === "topic") expertHeight ??= rects[index]?.height;
-      else slimHeight ??= rects[index]?.height;
+      else if (variant === "expert" || variant === "topic" || variant === "subthread") {
+        expertHeight ??= rects[index]?.height;
+      } else slimHeight ??= rects[index]?.height;
       if (item.key !== active.key) groups[item.section].push(item);
     }
     const scale =
@@ -211,8 +215,19 @@ export function createSidebarSortingStrategy(input: {
     groups.settled = visible.map((key) => ({ kind: "thread", key, section: "settled" }));
     const projected: SidebarListItem[] = [];
     const marker = (name: SidebarListMarker) => projected.push({ kind: "marker", marker: name });
+    // Topics stay inside the Experts; a sub-thread goes wherever its row goes.
+    const pushRows = (rows: readonly ThreadItem[]) => {
+      for (const row of rows) {
+        projected.push(
+          row,
+          ...(followersByOwner.get(row.key) ?? []).filter(
+            (follower) => follower.section === "subthread" || row.section === "pinned",
+          ),
+        );
+      }
+    };
     const section = (name: "active" | "settled") => {
-      if (groups[name].length > 0) projected.push(...groups[name]);
+      if (groups[name].length > 0) pushRows(groups[name]);
       else marker(`${name}-placeholder`);
     };
     marker("pinned-header");
@@ -220,7 +235,7 @@ export function createSidebarSortingStrategy(input: {
     const pushExperts = (quiet: boolean) => {
       for (const expert of groups.pinned) {
         if ((quietKeys?.has(expert.key) ?? false) !== quiet) continue;
-        projected.push(expert, ...(topicsByExpert.get(expert.key) ?? []));
+        pushRows([expert]);
       }
     };
     pushExperts(false);
@@ -232,7 +247,7 @@ export function createSidebarSortingStrategy(input: {
     section("active");
     if (items.some((item) => item.kind === "marker" && item.marker === "working-header")) {
       marker("working-header");
-      projected.push(...groups.working);
+      pushRows(groups.working);
     }
     if (
       groups.background.length > 0 ||
@@ -240,7 +255,7 @@ export function createSidebarSortingStrategy(input: {
         items.some((item) => item.kind === "marker" && item.marker === "background-header"))
     ) {
       marker("background-header");
-      projected.push(...groups.background);
+      pushRows(groups.background);
     }
     if (
       groups.snoozed.length > 0 ||
@@ -248,7 +263,7 @@ export function createSidebarSortingStrategy(input: {
         items.some((item) => item.kind === "marker" && item.marker === "snoozed-header"))
     ) {
       marker("snoozed-header");
-      projected.push(...groups.snoozed);
+      pushRows(groups.snoozed);
     }
     marker("settled-header");
     section("settled");
@@ -259,7 +274,7 @@ export function createSidebarSortingStrategy(input: {
       const fallback =
         variant === "card"
           ? cardHeight
-          : variant === "expert" || variant === "topic"
+          : variant === "expert" || variant === "topic" || variant === "subthread"
             ? expertHeight
             : slimHeight;
       const moved = item.kind === "thread" && item.key === active.key;

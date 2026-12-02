@@ -9,6 +9,7 @@ import {
   createOlderSettledThreadAtoms,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
+  delegatedSubThreadsByParent,
 } from "@t3tools/client-runtime/state/threads";
 import { createSteadyShellAtoms } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -60,11 +61,20 @@ const steadyShells = createSteadyShellAtoms({
  * changes once when environments connect, not once per environment.
  */
 export const steadyShellsHoldingAtom = steadyShells.holdingAtom;
-export const steadyNavigationThreadShellsAtom = createEnvironmentThreadShellAtoms({
+const steadyThreadShells = createEnvironmentThreadShellAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: steadyShells.snapshotAtom,
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
-}).navigationThreadShellsAtom;
+});
+export const steadyNavigationThreadShellsAtom = steadyThreadShells.navigationThreadShellsAtom;
+/** Tasks other environments run for a listed thread, by `environmentId:threadId` of that thread. */
+export const steadySubThreadsByParentAtom = Atom.make((get) =>
+  delegatedSubThreadsByParent(
+    get(steadyThreadShells.quietThreadShellsAtom),
+    get(steadyThreadShells.delegatedUnderParentAtom),
+    { keyOf: (ref) => scopedThreadKey(ref.environmentId, ref.threadId) },
+  ),
+).pipe(Atom.withLabel("steady-sub-threads-by-parent"));
 export const childThreadApprovalsAtom = createChildThreadApprovalsAtom({
   childThreadInputsAtom: environmentThreadShells.childThreadInputsAtom,
   pendingRequestsAtom: environmentThreadDetails.pendingRequestsAtom,

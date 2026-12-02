@@ -110,6 +110,8 @@ interface HomeScreenProps {
   readonly visible: boolean;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  /** Tasks other environments run for a listed thread, nested under its row. */
+  readonly subThreadsByParent: ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly catalogState: WorkspaceState;
   readonly savedConnectionsById: Readonly<Record<string, SavedRemoteConnection>>;
@@ -423,6 +425,7 @@ export function HomeScreen(props: HomeScreenProps) {
     olderSettledShelf,
   } = useThreadListV2({
     threads: props.threads,
+    subThreadsByParent: props.subThreadsByParent,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
@@ -542,6 +545,7 @@ export function HomeScreen(props: HomeScreenProps) {
         iconsSupported={threadIconEnvironmentIds.has(thread.environmentId)}
         thread={thread}
         variant={item.item.variant}
+        nested={item.item.nested}
         hasQueuedMessages={item.hasQueuedMessages}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}

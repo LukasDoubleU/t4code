@@ -14,11 +14,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { PrimaryConnectionTarget } from "../connection/model.ts";
 import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
+import { threadKey } from "./entities.ts";
+import type { EnvironmentThreadShell } from "./models.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
 import { isThreadWorking } from "./threadInbox.ts";
 import {
   childThreadInputsTitle,
   createEnvironmentThreadShellAtoms,
+  delegatedSubThreadsByParent,
   resolveListedAncestorThreadRef,
 } from "./threadShell.ts";
 
@@ -445,6 +448,25 @@ describe("v2 thread shell lists", () => {
     expect(registry.get(threads.threadShellAtom(parentRef))?.pendingSubagentRequest).toBeNull();
     expect(registry.get(inputs).map((thread) => thread.id)).toEqual([helper.id]);
 
+    // The task's own question: nothing wakes a coordinator on another environment for it,
+    // so it needs the user and marks the parent here.
+    registry.set(snapshotAtom(remoteEnvironmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        {
+          ...task,
+          status: "waiting" as const,
+          activityRunStatus: "waiting" as const,
+          pendingRuntimeRequest: { ...approval, kind: "user_input" as const },
+        },
+        helper,
+      ],
+    });
+    expect(registry.get(threads.threadShellAtom(parentRef))?.pendingSubagentRequest).toBe(
+      "user_input",
+    );
+    expect(registry.get(inputs).map((thread) => thread.id)).toEqual([task.id]);
+
     // A secret card needs the user, so it still reaches the parent here.
     registry.set(snapshotAtom(remoteEnvironmentId), {
       ...v2ShellSnapshot,
@@ -716,7 +738,8 @@ describe("v2 thread shell lists", () => {
 });
 
 describe("resolveListedAncestorThreadRef", () => {
-  type Thread = Parameters<typeof resolveListedAncestorThreadRef>[1][number];
+  type Thread = Parameters<typeof resolveListedAncestorThreadRef>[1][number] &
+    Pick<EnvironmentThreadShell, "archivedAt" | "delegatedFrom">;
   const otherEnvironmentId = EnvironmentId.make("environment-other");
   const ref = (environment: EnvironmentId, threadId: ThreadId) => ({
     environmentId: environment,
@@ -769,14 +792,66 @@ describe("resolveListedAncestorThreadRef", () => {
     expect(rowOf(loopA.id, environmentId, [loopA, loopB])).toEqual(ref(environmentId, loopA.id));
   });
 
-  it("maps an open task a linked environment delegated to its listed parent", () => {
+  it("keeps an open task a linked environment runs on its own nested row", () => {
     const parent = listed("thread-parent", remoteEnvironmentId);
     const task = listed("thread-task", environmentId, {
       delegatedFrom: { environmentId: remoteEnvironmentId, threadId: parent.id, title: "Parent" },
     });
+    const helper = subagentOf("thread-helper", task.id);
 
-    expect(rowOf(task.id, environmentId, [parent, task])).toEqual(
-      ref(remoteEnvironmentId, parent.id),
+    expect(rowOf(task.id, environmentId, [parent, task, helper])).toEqual(
+      ref(environmentId, task.id),
     );
+    expect(rowOf(helper.id, environmentId, [parent, task, helper])).toEqual(
+      ref(environmentId, task.id),
+    );
+  });
+});
+
+describe("delegatedSubThreadsByParent", () => {
+  type Thread = Parameters<typeof delegatedSubThreadsByParent>[0][number];
+  const parentRef = { environmentId, threadId: ThreadId.make("thread-parent") };
+  const taskOf = (id: string, overrides?: Partial<Thread>): Thread => ({
+    id: ThreadId.make(id),
+    environmentId: remoteEnvironmentId,
+    delegatedFrom: { ...parentRef, title: "Parent" },
+    archivedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    settledOverride: null,
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    pendingSubagentRequest: null,
+    ...overrides,
+  });
+  const keyOf = (thread: Thread) =>
+    threadKey({ environmentId: thread.environmentId, threadId: thread.id });
+  const childrenOf = (
+    threads: readonly Thread[],
+    underParent = threads,
+    openThreadKey: string | null = null,
+  ) =>
+    (
+      delegatedSubThreadsByParent(threads, new Set(underParent.map(keyOf)), { openThreadKey }).get(
+        threadKey(parentRef),
+      ) ?? []
+    ).map((thread) => thread.id);
+
+  it("nests a task under its listed parent, oldest first", () => {
+    const later = taskOf("task-later", { createdAt: "2026-01-02T00:00:00.000Z" });
+    const first = taskOf("task-first");
+    expect(childrenOf([later, first])).toEqual([first.id, later.id]);
+  });
+
+  it("leaves a task whose parent is not listed to its own top-level row", () => {
+    const task = taskOf("task");
+    expect(childrenOf([task], [])).toEqual([]);
+  });
+
+  it("folds a settled task away unless it waits for the user or is open", () => {
+    const settled = taskOf("task-settled", { settledOverride: "settled" });
+    const asking = taskOf("task-asking", { settledOverride: "settled", hasPendingUserInput: true });
+    const archived = taskOf("task-archived", { archivedAt: "2026-01-03T00:00:00.000Z" });
+    expect(childrenOf([settled, asking, archived])).toEqual([asking.id]);
+    expect(childrenOf([settled], [settled], keyOf(settled))).toEqual([settled.id]);
   });
 });

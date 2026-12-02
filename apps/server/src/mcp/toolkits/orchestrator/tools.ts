@@ -299,7 +299,7 @@ const RequestAttentionTool = Tool.make("t3_request_attention", {
 
 const ThreadSendTool = Tool.make("t3_thread_send", {
   description:
-    "Send a message to any thread; a `threadId` not found here is looked up on linked machines. A thread a fresh start continued refuses and names the thread to send to. The target cannot run with broader modes than yours. `mode:'auto'` starts an idle thread, steers a running turn, or queues. `queue`: new turn. `steer`: mid-turn update. `restart`: interrupt and restart. A send to a finished child thread starts a fresh task and returns its `taskId`. In your reply, name it as its `link` verbatim.",
+    "Send a message to any thread; a `threadId` not found here is looked up on linked machines. A thread a fresh start continued refuses and names the thread to send to. The target cannot run with broader modes than yours. A task delegated from another machine can message the thread that delegated it. `mode:'auto'` starts an idle thread, steers a running turn, or queues. `queue`: new turn. `steer`: mid-turn update. `restart`: interrupt and restart. A send to a finished child thread starts a fresh task and returns its `taskId`. In your reply, name it as its `link` verbatim.",
   parameters: OrchestratorMcpThreadSendInput,
   success: OrchestratorMcpThreadSendResult,
   failure: OrchestratorMcpFailure,

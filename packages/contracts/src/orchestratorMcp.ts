@@ -665,6 +665,34 @@ export const OrchestratorMcpThreadWaitMessage = Schema.Struct({
 });
 export type OrchestratorMcpThreadWaitMessage = typeof OrchestratorMcpThreadWaitMessage.Type;
 
+/**
+ * A message a task delegated through a link sent to the thread that delegated it. Only the
+ * delegating environment's follower collects it, from the task thread's wait.
+ */
+const ParentMessageId = MessageId.check(Schema.isMaxLength(256));
+
+export const OrchestratorMcpParentMessage = Schema.Struct({
+  messageId: ParentMessageId,
+  message: OrchestratorMcpPrompt,
+  sentFrom: OrchestrationV2SentFrom,
+});
+export type OrchestratorMcpParentMessage = typeof OrchestratorMcpParentMessage.Type;
+
+/** What the delegating environment did with a collected parent message, sent with its next wait. */
+export const OrchestratorMcpParentMessageAck = Schema.Union([
+  Schema.Struct({
+    messageId: ParentMessageId,
+    runId: RunId,
+    status: OrchestrationV2RunStatus,
+    delivery: Schema.Literals(["started", "queued", "steered", "restarted"]),
+  }),
+  Schema.Struct({
+    messageId: ParentMessageId,
+    error: Schema.String.check(Schema.isMaxLength(2_000)),
+  }),
+]);
+export type OrchestratorMcpParentMessageAck = typeof OrchestratorMcpParentMessageAck.Type;
+
 export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
@@ -676,6 +704,8 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   messageReceived: Schema.optional(OrchestratorMcpThreadWaitMessage),
   /** What the run returned against the `outputSchema` it was sent with. Absent until submitted. */
   output: Schema.optional(Schema.Json),
+  /** For the delegating environment's follower only: messages its task sent the parent. */
+  parentMessages: Schema.optional(Schema.Array(OrchestratorMcpParentMessage)),
 });
 export type OrchestratorMcpThreadWaitResult = typeof OrchestratorMcpThreadWaitResult.Type;
 

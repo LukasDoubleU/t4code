@@ -66,6 +66,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as ParentMessages from "./ParentMessages.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
@@ -138,6 +139,8 @@ interface BoxThread {
   readonly stops: Ref.Ref<ReadonlyArray<"interrupt" | "thread.stop" | "delegated-tasks">>;
   /** The launch starts no run, as one recorded before its run was kept. */
   readonly runless: Ref.Ref<boolean>;
+  /** The box's own parent messages, as the task's `t3_thread_send` reaches them. */
+  readonly parentMessages: Deferred.Deferred<ParentMessages.ParentMessages["Service"]>;
   /** Completed on the first interrupt there. */
   readonly interruptedOnce: Deferred.Deferred<void>;
   readonly finished: Deferred.Deferred<void>;
@@ -185,6 +188,7 @@ const makeBoxThread = Effect.gen(function* () {
     interrupted: yield* Ref.make(0),
     stops: yield* Ref.make<ReadonlyArray<"interrupt" | "thread.stop" | "delegated-tasks">>([]),
     runless: yield* Ref.make(false),
+    parentMessages: yield* Deferred.make<ParentMessages.ParentMessages["Service"]>(),
     interruptedOnce: yield* Deferred.make<void>(),
     finished: yield* Deferred.make<void>(),
     laterFinished: yield* Deferred.make<void>(),
@@ -248,10 +252,13 @@ const boxToolkitLayer = (thread: BoxThread) => {
     Effect.gen(function* () {
       if ((yield* Ref.get(thread.launched)) !== threadId) return null;
       const linkOrigin = yield* Ref.get(thread.linkOrigin);
+      const delegatedFrom = yield* Ref.get(thread.delegatedFrom);
       return {
         ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
         projectId: boxProject,
+        title: "Suite on the box",
         ...(linkOrigin === null ? {} : { linkOrigin }),
+        ...(linkOrigin === null || delegatedFrom == null ? {} : { delegatedFrom }),
       };
     });
   const runOf = (status: OrchestrationV2Run["status"]) =>
@@ -569,56 +576,65 @@ const boxToolkitLayer = (thread: BoxThread) => {
         ),
       ),
   });
-  return Layer.merge(
+  return Layer.mergeAll(
     McpHttpServer.layerOrchestratorToolkit,
     McpHttpServer.layerProjectRegistration,
-  ).pipe(
-    Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
-    Layer.provide(NodeCrypto.layer),
-    Layer.provide(layerBoxThreads),
-    Layer.provide(layerBoxLaunches),
-    Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
-    Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
-    Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
-    Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
-    Layer.provide(
-      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
-    ),
-    Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
-    Layer.provide(Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({})),
-    Layer.provide(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-remote-delegation-box-" }).pipe(
-        Layer.provide(NodeServices.layer),
+    Layer.effectDiscard(
+      ParentMessages.ParentMessages.pipe(
+        Effect.flatMap((service) => Deferred.succeed(thread.parentMessages, service)),
       ),
     ),
-    Layer.provide(
-      Layer.mock(ProviderRegistry.ProviderRegistry)({
-        getProviders: Effect.succeed([boxClaude]),
-      }),
-    ),
-    Layer.provide(
-      Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
-        list: () => Effect.succeed([boxClaude.instanceId]),
-      }),
-    ),
-    Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
-    Layer.provide(
-      Layer.mock(ProjectService.ProjectService)({
-        getById: (id) =>
-          Effect.succeed(Option.fromNullishOr(boxProjects.find((project) => project.id === id))),
-        // More than a page, so finding the project with this repository pages.
-        listPage: ({ cursor, limit }) =>
-          Effect.succeed({
-            projects: boxProjects.slice(cursor, cursor + limit),
-            nextCursor: cursor + limit < boxProjects.length ? cursor + limit : null,
-          }),
-      }),
-    ),
-    Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
-    Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-    Layer.provide(ServerSettings.layerTest()),
-    Layer.provide(NodeServices.layer),
-  );
+  )
+    .pipe(
+      Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+      Layer.provideMerge(ParentMessages.layer),
+    )
+    .pipe(
+      Layer.provide(NodeCrypto.layer),
+      Layer.provide(layerBoxThreads),
+      Layer.provide(layerBoxLaunches),
+      Layer.provide(Layer.mock(RemoteDelegation.RemoteDelegation)({})),
+      Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
+      Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
+      Layer.provide(Layer.mock(PeerLinks.PeerLinks)({})),
+      Layer.provide(
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
+      ),
+      Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+      Layer.provide(Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({})),
+      Layer.provide(
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-remote-delegation-box-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
+      ),
+      Layer.provide(
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed([boxClaude]),
+        }),
+      ),
+      Layer.provide(
+        Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+          list: () => Effect.succeed([boxClaude.instanceId]),
+        }),
+      ),
+      Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
+      Layer.provide(
+        Layer.mock(ProjectService.ProjectService)({
+          getById: (id) =>
+            Effect.succeed(Option.fromNullishOr(boxProjects.find((project) => project.id === id))),
+          // More than a page, so finding the project with this repository pages.
+          listPage: ({ cursor, limit }) =>
+            Effect.succeed({
+              projects: boxProjects.slice(cursor, cursor + limit),
+              nextCursor: cursor + limit < boxProjects.length ? cursor + limit : null,
+            }),
+        }),
+      ),
+      Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
+      Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
+      Layer.provide(ServerSettings.layerTest()),
+      Layer.provide(NodeServices.layer),
+    );
 };
 
 const mcpClient = McpSchema.McpServerClient.of({
@@ -1097,6 +1113,75 @@ it.effect("a task delegated to the box wakes the laptop's parent when it ends th
       expect(acknowledged.subagents[0]?.completionDelivery).toEqual({
         state: "acknowledged",
         observedByRunId: parentRunId,
+      });
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.live("a task there messages the parent that delegated it over the laptop's own link", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const thread = yield* makeBoxThread;
+      const b = yield* serveBox(thread);
+      const offers = yield* SubscriptionRef.make<
+        ReadonlyArray<ProviderContinuationRequests.ProviderContinuationRequest>
+      >([]);
+      const database = yield* SqlitePersistence.layerMemory.pipe(Layer.build);
+      const a = yield* makeLaptop(database, offers);
+      // Below full access, and the box has no link back to the laptop.
+      yield* linkTo(a.links, b, "auto");
+      yield* seedParent(a);
+      const delegated = yield* delegateToBox(a);
+      const boxMessages = yield* Deferred.await(thread.parentMessages);
+      const taskThread = delegated.remoteChild.threadId;
+      const taskScope: McpInvocationContext.McpInvocationScope = {
+        environmentId: box.environmentId,
+        requestNamespace: "provider-session:box-task",
+        thread: {
+          threadId: taskThread,
+          providerSessionId: "provider-session:box-task",
+          providerInstanceId: boxClaude.instanceId,
+        },
+        client: undefined,
+        capabilities: new Set(["orchestration"]),
+        issuedAt: 1,
+      };
+
+      // The task's agent sends its parent a step while its run goes on.
+      const sent = yield* boxMessages.send(taskScope, laptop.environmentId, {
+        threadId: parentThreadId,
+        message: "Halfway: the unit tests pass; starting the browser suite.",
+      });
+      expect(Option.isSome(sent)).toBe(true);
+      expect(Option.getOrThrow(sent)).toMatchObject({
+        threadId: parentThreadId,
+        delivery: expect.stringMatching(/^(started|queued|steered|restarted)$/),
+      });
+
+      // The parent has it like any thread's message, headed by the task's title and the box.
+      const delivered = (yield* a.orchestrator.getThreadProjection(parentThreadId)).messages.filter(
+        (message) => message.sentFrom !== undefined,
+      );
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0]).toMatchObject({
+        text: "Halfway: the unit tests pass; starting the browser suite.",
+        createdBy: "agent",
+        sentFrom: {
+          environmentId: box.environmentId,
+          threadId: taskThread,
+          title: "Suite on the box",
+          label: "Box",
+        },
+        linkedSender: { environmentId: box.environmentId, threadId: taskThread },
+      });
+
+      // The task still ends as before, and its result still reaches the parent.
+      yield* Ref.set(thread.reply, "Both suites pass.");
+      yield* Ref.set(thread.status, "completed");
+      yield* Deferred.succeed(thread.finished, undefined);
+      expect(yield* taskResult(a, delegated.taskId)).toMatchObject({
+        status: "completed",
+        result: "Both suites pass.",
       });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),

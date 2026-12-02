@@ -935,8 +935,19 @@ function threadCreateInitialMessage(
 ): Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }> | undefined {
   if (command.initialMessage === undefined) return undefined;
   const { workspaceStrategy, ...message } = command.initialMessage;
+  const parent = command.linkOrigin === undefined ? undefined : command.delegatedFrom;
   return {
     ...message,
+    // A delegated task's agent learns which thread there delegated it, the one it may message.
+    ...(parent === undefined
+      ? {}
+      : {
+          linkedSender: {
+            environmentId: parent.environmentId,
+            threadId: parent.threadId,
+            title: parent.title,
+          },
+        }),
     type: "message.dispatch",
     commandId: command.commandId,
     threadId: command.threadId,

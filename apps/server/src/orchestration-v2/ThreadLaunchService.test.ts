@@ -32,6 +32,7 @@ import {
   TextGenerationError,
   ServerSettingsError,
   VcsProcessExitError,
+  withMessageSenderNote,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -549,6 +550,44 @@ it.effect("leaves delegated tasks and workflow agent steps out of the top-level 
       all.map((thread) => thread.id),
       [delegated.threadId, workflowStep.threadId],
     );
+  }).pipe(Effect.provide(harness.layer));
+});
+
+it.effect("a delegated task's first message names the thread there that delegated it", () => {
+  const harness = makeHarness();
+  return Effect.gen(function* () {
+    const launches = yield* ThreadLaunch.ThreadLaunchService;
+    const threads = yield* ThreadManagement.ThreadManagementService;
+    const linkOrigin = { sessionId: "mcp-session:linked", label: "Linked laptop" };
+    const delegatedFrom = {
+      environmentId: EnvironmentId.make("environment:linked"),
+      threadId: ThreadId.make("thread:remote-parent"),
+      title: "Remote parent",
+    };
+    const delegated = yield* launches.launch({
+      ...launchInput({ command: "command:task", thread: "thread:task", message: "Run it." }),
+      createdBy: "agent",
+      creationSource: "mcp",
+      linkOrigin,
+      delegatedFrom,
+    });
+    // Its agent reads who sent it, so it knows the one thread it may message back.
+    const first = (yield* threads.getThreadProjection(delegated.threadId)).messages[0];
+    assert.deepEqual(first?.linkedSender, delegatedFrom);
+    assert.include(
+      withMessageSenderNote(first!, first!.text),
+      `T3 thread "thread:remote-parent" on linked environment "environment:linked"`,
+    );
+
+    // A thread a link only launched has no parent to name.
+    const launched = yield* launches.launch({
+      ...launchInput({ command: "command:launched", thread: "thread:launched", message: "Go." }),
+      createdBy: "agent",
+      creationSource: "mcp",
+      linkOrigin,
+    });
+    const own = (yield* threads.getThreadProjection(launched.threadId)).messages[0];
+    assert.isUndefined(own?.linkedSender);
   }).pipe(Effect.provide(harness.layer));
 });
 

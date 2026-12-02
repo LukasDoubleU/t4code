@@ -26,6 +26,7 @@ import {
   type RunId,
   RuntimeMode,
   OrchestrationV2LinkedSender,
+  OrchestratorMcpParentMessageAck,
   ThreadId,
 } from "@t3tools/contracts";
 
@@ -276,6 +277,28 @@ const withSenderThread = (
     : { ...invocation, client: { ...invocation.client, senderThread: decoded.value } };
 };
 
+const decodeParentMessageAcks = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(OrchestratorMcpParentMessageAck)),
+);
+
+/** Marks a linked environment's wait as collecting parent messages; a malformed header collects nothing. */
+const withParentMessageAcks = (
+  invocation: McpInvocationContext.McpInvocationScope,
+  request: HttpServerRequest.HttpServerRequest,
+): McpInvocationContext.McpInvocationScope => {
+  const header = request.headers[McpInvocationContext.PARENT_MESSAGES_HEADER];
+  if (header === undefined || invocation.client?.linked !== true) return invocation;
+  let decoded: Option.Option<ReadonlyArray<OrchestratorMcpParentMessageAck>>;
+  try {
+    decoded = decodeParentMessageAcks(decodeURIComponent(header.trim()));
+  } catch {
+    return invocation;
+  }
+  return Option.isNone(decoded)
+    ? invocation
+    : { ...invocation, client: { ...invocation.client, parentMessageAcks: decoded.value } };
+};
+
 // The Linked environments beta is off here: links wait until it is on again.
 const linkedEnvironmentsOff = HttpServerResponse.jsonUnsafe(
   {
@@ -371,7 +394,10 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
         offerOAuth: Option.isSome(clients) && !looksLikeProviderToken(token),
       });
     }
-    const asked = withModeLimit(withSenderThread(invocation, request), request);
+    const asked = withModeLimit(
+      withParentMessageAcks(withSenderThread(invocation, request), request),
+      request,
+    );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
     const { linkedEnvironments, agentFeedback, workflows } = yield* settingsFlags;

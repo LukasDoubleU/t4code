@@ -46,6 +46,7 @@ import * as RemoteDelegation from "./RemoteDelegation.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as ParentMessages from "./ParentMessages.ts";
 import * as PeerForwarding from "./PeerForwarding.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerLinkRequests from "./PeerLinkRequests.ts";
@@ -56,6 +57,10 @@ const box = descriptorOf("environment-box", "Box");
 const boxProject = ProjectId.make("project:box");
 const boxThread = ThreadId.make("thread:box-auto");
 const boxRun = RunId.make("run:box-auto");
+
+const desk = EnvironmentId.make("environment-desk");
+/** The desk thread that delegated `thread:laptop-from-desk` here. */
+const deskParent = ThreadId.make("thread:desk-parent");
 
 /** What B's thread service was asked to do. */
 interface Seen {
@@ -328,28 +333,41 @@ const makeLaptop = Effect.gen(function* () {
     ),
     Layer.provide(NodeServices.layer),
     Layer.provide(PeerForwarding.layer),
+    Layer.provideMerge(ParentMessages.layer),
     Layer.provide(Layer.succeedContext(linking)),
     Layer.provide(NodeCrypto.layer),
     Layer.provideMerge(
       Layer.mock(ThreadManagement.ThreadManagementService)({
         getThreadShell: (threadId) =>
           Effect.succeed(
-            threadId === ThreadId.make("thread:laptop-from-desk")
-              ? {
-                  ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
-                  // Work another environment's link started on this laptop.
-                  linkOrigin: { sessionId: "session:desk", label: "T3 Code · Desk" },
-                }
-              : liveThreadShell(
-                  threadId,
-                  threadId === ThreadId.make("thread:laptop-plan")
-                    ? { runtimeMode: "full-access", interactionMode: "plan" }
-                    : { runtimeMode: "full-access" },
-                ),
+            threadId === deskParent
+              ? null
+              : threadId === ThreadId.make("thread:laptop-from-desk")
+                ? {
+                    ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
+                    // Work another environment's link started on this laptop, as its task.
+                    linkOrigin: { sessionId: "session:desk", label: "T3 Code · Desk" },
+                    delegatedFrom: {
+                      environmentId: desk,
+                      threadId: deskParent,
+                      title: "Desk parent",
+                    },
+                  }
+                : liveThreadShell(
+                    threadId,
+                    threadId === ThreadId.make("thread:laptop-plan")
+                      ? { runtimeMode: "full-access", interactionMode: "plan" }
+                      : { runtimeMode: "full-access" },
+                  ),
           ),
         getProjectThreadRecords: ({ threadId }) =>
           Effect.succeed({
             thread: liveThreadShell(threadId, { runtimeMode: "full-access" }),
+          } as never),
+        getThreadRecords: (threadId) =>
+          Effect.succeed({
+            thread: liveThreadShell(threadId, { runtimeMode: "full-access" }),
+            runs: [],
           } as never),
         awaitIncomingMessage: () => Deferred.await(incoming),
       }),
@@ -886,6 +904,37 @@ it.effect("refuses what a linked environment cannot take before anything leaves"
       ] as const) {
         const relayed = yield* a.call("thread:laptop-from-desk", name, args);
         expect(failureOf(relayed), name).toMatchObject({ code: "capability_denied" });
+      }
+      expect(yield* Ref.get(b.bearers)).toEqual([]);
+
+      // Its one exception is a message to the desk thread that delegated it, which the desk
+      // collects; when nothing starts collecting, the agent hears there is no way and what to do.
+      for (const args of [
+        { environmentId: desk, threadId: deskParent, message: "Halfway there." },
+        { threadId: deskParent, message: "Halfway there." },
+      ]) {
+        const sending = yield* a
+          .call("thread:laptop-from-desk", "t3_thread_send", args)
+          .pipe(Effect.forkChild);
+        yield* TestClock.adjust(Duration.seconds(10));
+        const toParent = failureOf(yield* Fiber.join(sending));
+        expect(toParent).toMatchObject({ code: "capability_denied" });
+        expect(toParent.message).toContain("Put the content in your reply");
+      }
+      // Anything else on the desk is still behind the fence: another thread, or another tool
+      // even on that parent.
+      for (const [name, args] of [
+        [
+          "t3_thread_send",
+          { environmentId: desk, threadId: ThreadId.make("thread:desk-other"), message: "Hi." },
+        ],
+        ["t3_thread_read", { environmentId: desk, threadId: deskParent }],
+        ["t3_thread_wait", { environmentId: desk, threadId: deskParent }],
+        ["t3_thread_interrupt", { environmentId: desk, threadId: deskParent }],
+      ] as const) {
+        const fenced = failureOf(yield* a.call("thread:laptop-from-desk", name, args));
+        expect(fenced, name).toMatchObject({ code: "capability_denied" });
+        expect(fenced.message, name).toContain("use this environment's links");
       }
       expect(yield* Ref.get(b.bearers)).toEqual([]);
     }),

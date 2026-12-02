@@ -39,6 +39,15 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   layout command still runs only with a person's approval of its text, and for an agent only from
   a thread in Full access, both checked in
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
+- **One exception: a delegated task messages its parent.** Fenced work never uses the receiving
+  side's links, and the link points the other way anyway, so the message rides the pull the
+  delegating side already makes: its follower's `t3_thread_wait` on the task thread carries
+  `T3-Parent-Messages`, and only then does that wait hand out what the task sent and take back
+  what became of it ([`ParentMessages`](../../apps/server/src/peer/ParentMessages.ts)). The
+  target is the task thread's stored `delegatedFrom`, only the link session that stamped it
+  collects, and the delegating side delivers to the parent its own task record names. A
+  delegating side that does not collect (offline, older, done following) means the send fails
+  and tells the agent to put it in its reply.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
 - **Clients read linked threads as standard thread streams.**

@@ -1,12 +1,15 @@
 import {
   CommandId,
   type EnvironmentId,
+  MessageId,
   NodeId,
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpTaskCancelResult,
+  type OrchestratorMcpParentMessage,
+  type OrchestratorMcpParentMessageAck,
   type OrchestratorMcpThreadRun,
   type OrchestratorMcpThreadSendInput,
   type OrchestratorMcpThreadSendResult,
@@ -711,6 +714,62 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => undefined),
   );
 
+  /** What each follower did with the parent messages it collected, told there with its next wait. */
+  const parentMessageAcks = new Map<NodeId, ReadonlyArray<OrchestratorMcpParentMessageAck>>();
+
+  /**
+   * A message the task's thread there sent the parent, delivered as any thread's message is.
+   * Who sent it and where it goes come from the task's record here, never from the message.
+   * One command per message, so collecting it again after a lost answer delivers it once.
+   */
+  const deliverToParent = Effect.fn("RemoteDelegation.deliverToParent")(function* (
+    parent: { readonly threadId: ThreadId; readonly projectId: ProjectId },
+    remote: OrchestrationV2RemoteTaskChild,
+    collected: OrchestratorMcpParentMessage,
+  ) {
+    const key = [parent.threadId, remote.environmentId, remote.threadId, collected.messageId]
+      .map(encodeURIComponent)
+      .join(":");
+    const sender = {
+      environmentId: remote.environmentId,
+      threadId: remote.threadId,
+      title: collected.sentFrom.title,
+    };
+    return yield* threads
+      .sendToThread({
+        projectId: parent.projectId,
+        commandId: CommandId.make(`command:remote-task-message:${key}`),
+        threadId: parent.threadId,
+        messageId: MessageId.make(`message:remote-task:${key}`),
+        sentFrom: { ...sender, label: collected.sentFrom.label },
+        linkedSender: sender,
+        text: collected.message,
+        attachments: [],
+        mode: "auto",
+        createdBy: "agent",
+        creationSource: "mcp",
+      })
+      .pipe(
+        Effect.map((sent): OrchestratorMcpParentMessageAck => ({
+          messageId: collected.messageId,
+          runId: sent.run.id,
+          status: sent.run.status,
+          delivery: sent.delivery,
+        })),
+        Effect.catch((cause) =>
+          Effect.logWarning("remote-delegation.parent-message-failed", {
+            parentThreadId: parent.threadId,
+            cause,
+          }).pipe(
+            Effect.as<OrchestratorMcpParentMessageAck>({
+              messageId: collected.messageId,
+              error: "The thread could not take a message now.",
+            }),
+          ),
+        ),
+      );
+  });
+
   /** A task's thread there that ended without a reply. */
   const noReply = "(The thread in the linked environment ended without a reply.)";
 
@@ -836,18 +895,34 @@ const make = Effect.gen(function* () {
         ),
       );
     const waited = yield* forwarding
-      .waitForThread(scope, remote.environmentId, {
-        threadId: remote.threadId,
-        ...(remote.runId === undefined ? {} : { runId: remote.runId }),
-        timeoutMs: FOLLOW_WAIT_MS,
-        // A thread there whose run ended may still be waiting on its own
-        // tasks to wake it for the answer, which a task here waits for too.
-        // An older peer ignores this and reports the run alone.
-        untilDelegatedWorkSettled: true,
-      })
+      .waitForThread(
+        scope,
+        remote.environmentId,
+        {
+          threadId: remote.threadId,
+          ...(remote.runId === undefined ? {} : { runId: remote.runId }),
+          timeoutMs: FOLLOW_WAIT_MS,
+          // A thread there whose run ended may still be waiting on its own
+          // tasks to wake it for the answer, which a task here waits for too.
+          // An older peer ignores this and reports the run alone.
+          untilDelegatedWorkSettled: true,
+        },
+        // Collects what the task sends the parent; an older peer ignores the header.
+        parentMessageAcks.get(taskId) ?? [],
+      )
       .pipe(Effect.raceFirst(endedHere));
     // The next look reads the result and stops it there.
     if ("endedHere" in waited) return false;
+    parentMessageAcks.delete(taskId);
+    if (waited.parentMessages !== undefined && waited.parentMessages.length > 0) {
+      const parent = { threadId: parentThreadId, projectId: thread.projectId };
+      parentMessageAcks.set(
+        taskId,
+        yield* Effect.forEach(waited.parentMessages, (collected) =>
+          deliverToParent(parent, remote, collected),
+        ),
+      );
+    }
     if (waited.timedOut) return false;
     // A task recorded without its run waits on the thread's latest; a
     // thread there with none has nothing left to wait for.
@@ -948,7 +1023,10 @@ const make = Effect.gen(function* () {
         }),
         Effect.ensuring(
           Effect.sync(() => {
-            if (following.get(taskId) === state) following.delete(taskId);
+            if (following.get(taskId) === state) {
+              following.delete(taskId);
+              parentMessageAcks.delete(taskId);
+            }
           }),
         ),
       );

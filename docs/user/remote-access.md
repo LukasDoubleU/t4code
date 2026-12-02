@@ -474,6 +474,11 @@ works too: the agent finds the linked machine that has it.
   access, the link's agents can change only threads it started, not that
   machine's own threads, projects or settings, and they skip its project setup
   scripts.
+- A task delegated there can message the thread that delegated it, at any
+  access, to report progress or ask for input. It works over the one link this
+  machine made, while this machine follows the task; both machines need this
+  release. That thread is the only one it can reach this way; everything else
+  stays behind the link's access.
 - The link shows up in that machine's **Settings → Sharing & access** like any
   outside agent, and can be revoked there. **Forget** on this machine also ends
   it there when that machine confirms it. If it can't, such as when it is

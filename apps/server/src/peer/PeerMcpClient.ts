@@ -4,6 +4,7 @@ import {
   type PeerLinkError,
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
+  OrchestratorMcpParentMessageAck,
   type RuntimeMode,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -27,6 +28,10 @@ const PROTOCOL_VERSION = "2025-06-18";
 /** A title can be any length; the header carrying it stays well under HTTP header limits. */
 const SENDER_TITLE_MAX_LENGTH = 200;
 
+const encodeParentMessageAcks = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Array(OrchestratorMcpParentMessageAck)),
+);
+
 /** The limits a call carries to the peer: the calling agent's modes here. */
 export interface PeerCallLimits {
   readonly runtimeMode: RuntimeMode;
@@ -49,6 +54,8 @@ export class PeerMcpClient extends Context.Service<
       readonly limits: PeerCallLimits;
       /** The thread here the call is made for, sent as `T3-Sender-Thread`. */
       readonly sender?: OrchestrationV2LinkedSender;
+      /** Collects a delegated task's messages to its parent here, sent as `T3-Parent-Messages`. */
+      readonly parentMessageAcks?: ReadonlyArray<OrchestratorMcpParentMessageAck>;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -211,6 +218,14 @@ const make = Effect.gen(function* () {
                 .map((part) => encodeURIComponent(part.toWellFormed()))
                 .join("/"),
             };
+      const parentMessagesHeader =
+        input.parentMessageAcks === undefined
+          ? {}
+          : {
+              [McpInvocationContext.PARENT_MESSAGES_HEADER]: encodeURIComponent(
+                yield* encodeParentMessageAcks(input.parentMessageAcks).pipe(Effect.orDie),
+              ),
+            };
       const sessionKey = `${input.environmentId} ${resolved.url}`;
       const callOnce = (sessionId: string) =>
         post(
@@ -225,6 +240,7 @@ const make = Effect.gen(function* () {
           {
             ...limitHeader,
             ...senderHeader,
+            ...parentMessagesHeader,
             "mcp-session-id": sessionId,
             "mcp-protocol-version": PROTOCOL_VERSION,
           },

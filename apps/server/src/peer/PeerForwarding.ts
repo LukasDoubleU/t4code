@@ -9,7 +9,9 @@ import {
   type OrchestratorMcpThreadListItem,
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadReadInput,
+  type OrchestratorMcpParentMessageAck,
   OrchestratorMcpThreadReadResult,
+  type OrchestratorMcpThreadSendInput,
   OrchestratorMcpThreadWaitInput,
   OrchestratorMcpThreadWaitResult,
   type OrchestratorMcpUnlistedEnvironment,
@@ -35,6 +37,7 @@ import { assertNotLinked, callerLinkOrigin } from "../mcp/linkOrigin.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { readCaller, receivedMessage, unavailable } from "../mcp/threadAccess.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ParentMessages from "./ParentMessages.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import * as PeerMcpClient from "./PeerMcpClient.ts";
 
@@ -78,11 +81,14 @@ export class PeerForwarding extends Context.Service<
     /**
      * `t3_thread_wait` there, bounded like a local wait.
      * Unlike `call`, a message for the caller's thread does not end it.
+     * With `parentMessageAcks`, a follower collects what the task there sent its parent here,
+     * and reports what it did with the ones it collected before.
      */
     readonly waitForThread: (
       scope: Scope,
       environmentId: EnvironmentId,
       input: OrchestratorMcpThreadWaitInput,
+      parentMessageAcks?: ReadonlyArray<OrchestratorMcpParentMessageAck>,
     ) => Effect.Effect<OrchestratorMcpThreadWaitResult, OrchestratorMcpFailure>;
     /** The environments this one links to, as an agent sees them. */
     readonly links: (
@@ -208,6 +214,7 @@ const make = Effect.gen(function* () {
     success: Schema.Top,
     environmentId: EnvironmentId,
     params: unknown,
+    parentMessageAcks?: ReadonlyArray<OrchestratorMcpParentMessageAck>,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
     const encoded = (yield* Schema.encodeUnknownEffect(parameters as Schema.Encoder<unknown>)(
@@ -240,6 +247,7 @@ const make = Effect.gen(function* () {
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
+      ...(parentMessageAcks === undefined ? {} : { parentMessageAcks }),
       success: success as Schema.Decoder<A>,
     });
   });
@@ -268,7 +276,12 @@ const make = Effect.gen(function* () {
       input,
     );
 
-  const waitForThread: PeerForwarding["Service"]["waitForThread"] = (scope, environmentId, input) =>
+  const waitForThread: PeerForwarding["Service"]["waitForThread"] = (
+    scope,
+    environmentId,
+    input,
+    parentMessageAcks,
+  ) =>
     forward<OrchestratorMcpThreadWaitResult>(
       scope,
       "t3_thread_wait",
@@ -282,6 +295,7 @@ const make = Effect.gen(function* () {
           Math.max(1, input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS),
         ),
       },
+      parentMessageAcks,
     );
 
   /**
@@ -368,13 +382,28 @@ const make = Effect.gen(function* () {
           environmentId,
           params as OrchestratorMcpThreadWaitInput,
         ) as Effect.Effect<Tool.Success<typeof tool>, OrchestratorMcpFailure>)
-      : tool.name === "t3_thread_send" || tool.name === "t3_thread_launch"
-        ? withSender(scope, params as { readonly sentFrom?: unknown }).pipe(
-            Effect.flatMap((sent) => forwardTool(sent)),
+      : tool.name === "t3_thread_send"
+        ? // A task a link delegated here reaches the thread that delegated it without any link here.
+          ParentMessages.sendToParent(
+            scope,
+            environmentId,
+            params as OrchestratorMcpThreadSendInput,
+          ).pipe(
+            Effect.flatMap((sent) =>
+              Option.isSome(sent)
+                ? Effect.succeed(sent.value as Tool.Success<typeof tool>)
+                : withSender(scope, params as { readonly sentFrom?: unknown }).pipe(
+                    Effect.flatMap((input) => forwardTool(input)),
+                  ),
+            ),
           )
-        : newest === undefined
-          ? forwardTool(params)
-          : readNewestOrRetry(forwardTool, newest, params);
+        : tool.name === "t3_thread_launch"
+          ? withSender(scope, params as { readonly sentFrom?: unknown }).pipe(
+              Effect.flatMap((sent) => forwardTool(sent)),
+            )
+          : newest === undefined
+            ? forwardTool(params)
+            : readNewestOrRetry(forwardTool, newest, params);
     return Effect.andThen(requireEnabled, forwarded);
   };
 

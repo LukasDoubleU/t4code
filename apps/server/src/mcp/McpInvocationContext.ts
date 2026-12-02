@@ -8,6 +8,7 @@ import {
   type ProviderInstanceId,
   type ProviderInteractionMode,
   type OrchestrationV2LinkedSender,
+  type OrchestratorMcpParentMessageAck,
   type RuntimeMode,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -54,6 +55,11 @@ export interface McpClientCaller {
   readonly narrowedTo?: ClientModes | undefined;
   /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
+  /**
+   * The linked environment collects the messages its delegated tasks here send their parent
+   * (`T3-Parent-Messages`), and these are what it did with the ones it collected before.
+   */
+  readonly parentMessageAcks?: ReadonlyArray<OrchestratorMcpParentMessageAck> | undefined;
   /** An outside client's thread links go through this hosted app, as Copy thread's do. */
   readonly hostedAppUrl?: string | undefined;
 }
@@ -78,6 +84,13 @@ export const LINK_EXPIRES_AT_HEADER = "t3-link-expires-at";
  * it. Read only from a linked client.
  */
 export const SENDER_THREAD_HEADER = "t3-sender-thread";
+
+/**
+ * `T3-Parent-Messages: <URI-encoded JSON array of acks>` on a linked environment's wait for a
+ * task it delegated here: it collects what that task sends its parent there. An older peer
+ * neither sends nor reads it, so a task's message to its parent then has no way there.
+ */
+export const PARENT_MESSAGES_HEADER = "t3-parent-messages";
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;

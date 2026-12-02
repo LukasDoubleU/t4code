@@ -1,7 +1,9 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
+import * as ParentMessages from "../../../peer/ParentMessages.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
@@ -188,7 +190,17 @@ const handlers = {
         Effect.gen(function* () {
           const scope = yield* McpInvocationContext.McpInvocationContext;
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          return yield* service.sendToThread(scope, input);
+          return yield* service.sendToThread(scope, input).pipe(
+            // A task a link delegated here reaches the thread that delegated it, which is not here.
+            Effect.catchIf(
+              (error) => error.code === "thread_not_found",
+              (notHere) =>
+                ParentMessages.sendToParent(scope, undefined, input).pipe(
+                  Effect.flatMap(Effect.fromOption),
+                  Effect.catchTags({ NoSuchElementError: () => Effect.fail(notHere) }),
+                ),
+            ),
+          );
         }),
     ),
     // There the thread's parent is here, so only this side can make a follow-up a task.
@@ -203,7 +215,11 @@ const handlers = {
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-      return yield* service.waitForThread(scope, input);
+      const wait = (waitInput: typeof input) => service.waitForThread(scope, waitInput);
+      const parentMessages = yield* Effect.serviceOption(ParentMessages.ParentMessages);
+      return yield* Option.isNone(parentMessages)
+        ? wait(input)
+        : parentMessages.value.duringWait(scope, input, wait);
     }),
   ),
   t3_environment_links: McpToolAccess.reads(() =>

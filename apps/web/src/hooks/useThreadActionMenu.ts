@@ -187,7 +187,7 @@ export function useThreadActionMenu(input: {
       thread.archivedAt === null &&
       !isShownUnderParent(threadRef, thread.lineage, delegatedUnderParent);
     const isTopic = (() => {
-      if (thread.source.launchedBy === undefined) return false;
+      if (thread.source.launchedBy == null && thread.source.delegatedFrom == null) return false;
       const shells = readThreadShells();
       const expertKeys = new Set(
         shells

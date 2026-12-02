@@ -762,9 +762,13 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   );
 });
 
+const THREAD_LIST_V2_NESTED_ROW_STYLE = { paddingLeft: 24 } as const;
+
 export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly thread: EnvironmentThreadShell;
   readonly variant: "card" | "slim";
+  /** A sub-thread row, indented under the row above it. */
+  readonly nested?: boolean;
   readonly hasQueuedMessages?: boolean;
   readonly snoozed?: boolean;
   readonly pinned?: boolean;
@@ -1868,10 +1872,22 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     );
 
   if (!canSwipe)
-    return <View style={rowAppearance.swipeContainerStyle}>{rowContent(() => {})}</View>;
+    return (
+      <View
+        style={[
+          rowAppearance.swipeContainerStyle,
+          props.nested === true && THREAD_LIST_V2_NESTED_ROW_STYLE,
+        ]}
+      >
+        {rowContent(() => {})}
+      </View>
+    );
 
   return (
-    <View collapsable={false}>
+    <View
+      collapsable={false}
+      style={props.nested === true ? THREAD_LIST_V2_NESTED_ROW_STYLE : undefined}
+    >
       {customSnoozeOpen && (
         <CustomSnoozeSheet onClose={() => setCustomSnoozeOpen(false)} onSnooze={handleSnooze} />
       )}

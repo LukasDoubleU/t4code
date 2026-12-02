@@ -418,6 +418,8 @@ export interface ThreadListV2Item {
   readonly pinned: boolean;
   readonly wokeAt: string | null;
   readonly isLast: boolean;
+  /** A sub-thread row, indented under the row above it. */
+  readonly nested?: boolean;
 }
 
 export interface ThreadListV2Layout {
@@ -518,6 +520,7 @@ export function threadListV2ListItemsAreEqual(
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
         previous.item.wokeAt === item.item.wokeAt &&
+        previous.item.nested === item.item.nested &&
         previous.snoozeWakeLabelText === item.snoozeWakeLabelText &&
         previous.timeLabel === item.timeLabel &&
         previous.snoozePresetMinute === item.snoozePresetMinute &&
@@ -740,6 +743,8 @@ export function buildThreadListV2Items(input: {
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
   readonly unloadedSettledCount?: number;
+  /** Rows nested under a listed thread, by `environmentId:threadId` of that thread. */
+  readonly subThreadsByParent?: ReadonlyMap<string, ReadonlyArray<EnvironmentThreadShell>>;
 }): ThreadListV2Layout {
   const now = input.now;
   const pending =
@@ -911,12 +916,29 @@ export function buildThreadListV2Items(input: {
         );
 
   const items: ThreadListV2Item[] = [];
+  // A task another environment runs for a listed thread sits right below that thread's row.
+  const push = (item: ThreadListV2Item) => {
+    items.push(item);
+    for (const child of input.subThreadsByParent?.get(
+      `${item.thread.environmentId}:${item.thread.id}`,
+    ) ?? []) {
+      items.push({
+        thread: child,
+        variant: "card",
+        snoozed: false,
+        pinned: false,
+        wokeAt: resolveThreadListV2WokeAt(child, { now }),
+        isLast: false,
+        nested: true,
+      });
+    }
+  };
   for (const thread of applyPendingThreadOrder(
     sortPinnedThreadsByOrderKey(pinned),
     "pinned",
     pending,
   )) {
-    items.push({
+    push({
       thread,
       variant: "card",
       snoozed: false,
@@ -926,7 +948,7 @@ export function buildThreadListV2Items(input: {
     });
   }
   for (const thread of orderedActive) {
-    items.push({
+    push({
       thread,
       variant: "card",
       snoozed: false,
@@ -937,7 +959,7 @@ export function buildThreadListV2Items(input: {
   }
   const workingShelfHeaderIndex = orderedWorking.length > 0 ? items.length : null;
   for (const thread of visibleWorking) {
-    items.push({
+    push({
       thread,
       variant: "card",
       snoozed: false,
@@ -948,7 +970,7 @@ export function buildThreadListV2Items(input: {
   }
   const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;
   for (const thread of visibleSnoozed) {
-    items.push({
+    push({
       thread,
       variant: "slim",
       snoozed: true,
@@ -959,7 +981,7 @@ export function buildThreadListV2Items(input: {
   }
   const settledShelfHeaderIndex = settledTotal > 0 ? items.length : null;
   for (const thread of visibleSettled) {
-    items.push({
+    push({
       thread,
       variant: "slim",
       snoozed: false,

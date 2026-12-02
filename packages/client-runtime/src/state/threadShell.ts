@@ -40,6 +40,7 @@ const EMPTY_SIDE_CHATS_BY_PARENT: ReadonlyMap<
   ReadonlyArray<OrchestrationV2ThreadShell>
 > = new Map();
 const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = Object.freeze([]);
+const NO_SUB_THREADS: ReadonlyMap<string, never> = new Map<string, never>();
 const EMPTY_THREAD_REFS_BY_PROJECT: ReadonlyMap<
   ProjectId,
   ReadonlyArray<ScopedThreadRef>
@@ -71,15 +72,12 @@ export function isShownUnderParent(
   return !isListedThreadLineage(lineage) || delegatedUnderParent.has(threadKey(ref));
 }
 
-// Subagents, side chats and tasks delegated from a listed parent have no list row,
-// so an open one is represented by its nearest listed ancestor. A broken chain
-// (missing or archived parent, cycle) resolves to the thread itself, which then matches no row.
+// Subagents and side chats have no list row, so an open one is represented by its nearest
+// listed ancestor. A task delegated from another environment has a row of its own, nested
+// under its parent's. A broken chain (missing parent, cycle) resolves to the thread itself.
 export function resolveListedAncestorThreadRef(
   ref: ScopedThreadRef,
-  threads: readonly Pick<
-    EnvironmentThreadShell,
-    "id" | "environmentId" | "lineage" | "delegatedFrom" | "archivedAt"
-  >[],
+  threads: readonly Pick<EnvironmentThreadShell, "id" | "environmentId" | "lineage">[],
 ): ScopedThreadRef {
   const findThread = (target: ScopedThreadRef) =>
     threads.find(
@@ -89,26 +87,86 @@ export function resolveListedAncestorThreadRef(
   let current = ref;
   let thread = findThread(current);
   while (thread !== undefined) {
-    let parent: ScopedThreadRef;
-    if (!isListedThreadLineage(thread.lineage)) {
-      if (thread.lineage.parentThreadId === null) return ref;
-      parent = { environmentId: thread.environmentId, threadId: thread.lineage.parentThreadId };
-    } else if (thread.delegatedFrom != null) {
-      parent = {
-        environmentId: thread.delegatedFrom.environmentId,
-        threadId: thread.delegatedFrom.threadId,
-      };
-      // Mirrors delegatedUnderParent: a task whose parent is not listed keeps its own row.
-      if (findThread(parent)?.archivedAt !== null) return current;
-    } else {
-      return current;
-    }
+    if (isListedThreadLineage(thread.lineage)) return current;
+    if (thread.lineage.parentThreadId === null) return ref;
     if (visited.has(threadKey(current))) return ref;
     visited.add(threadKey(current));
-    current = parent;
+    current = { environmentId: thread.environmentId, threadId: thread.lineage.parentThreadId };
     thread = findThread(current);
   }
   return ref;
+}
+
+type SubThreadShell = Pick<
+  EnvironmentThreadShell,
+  | "environmentId"
+  | "id"
+  | "delegatedFrom"
+  | "archivedAt"
+  | "createdAt"
+  | "settledOverride"
+  | "hasPendingApprovals"
+  | "hasPendingUserInput"
+  | "pendingSubagentRequest"
+>;
+
+/** The listed parent a task another environment runs for shows under, or null. */
+export function subThreadParentRef(
+  thread: Pick<EnvironmentThreadShell, "environmentId" | "id" | "delegatedFrom">,
+  delegatedUnderParent: ReadonlySet<string>,
+): ScopedThreadRef | null {
+  const parent = thread.delegatedFrom;
+  if (parent == null) return null;
+  if (
+    !delegatedUnderParent.has(
+      threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+    )
+  ) {
+    return null;
+  }
+  return { environmentId: parent.environmentId, threadId: parent.threadId };
+}
+
+/**
+ * The rows nested under each listed parent, by `keyOf` the parent: the tasks other
+ * environments run for it (`delegatedUnderParent`). A settled task folds away unless it
+ * waits for the user or is the open thread (`openThreadKey`, also by `keyOf`).
+ */
+export function delegatedSubThreadsByParent<T extends SubThreadShell>(
+  threads: readonly T[],
+  delegatedUnderParent: ReadonlySet<string>,
+  options: {
+    readonly openThreadKey?: string | null;
+    readonly keyOf?: (ref: ScopedThreadRef) => string;
+  } = {},
+): ReadonlyMap<string, readonly T[]> {
+  if (delegatedUnderParent.size === 0) return NO_SUB_THREADS;
+  const keyOf = options.keyOf ?? threadKey;
+  const byParent = new Map<string, T[]>();
+  for (const thread of threads) {
+    if (thread.archivedAt !== null) continue;
+    const parent = subThreadParentRef(thread, delegatedUnderParent);
+    if (parent === null) continue;
+    const waits =
+      thread.hasPendingApprovals ||
+      thread.hasPendingUserInput ||
+      thread.pendingSubagentRequest != null;
+    if (
+      thread.settledOverride === "settled" &&
+      !waits &&
+      keyOf({ environmentId: thread.environmentId, threadId: thread.id }) !== options.openThreadKey
+    ) {
+      continue;
+    }
+    const parentKey = keyOf(parent);
+    const siblings = byParent.get(parentKey);
+    if (siblings) siblings.push(thread);
+    else byParent.set(parentKey, [thread]);
+  }
+  for (const siblings of byParent.values()) {
+    siblings.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  }
+  return byParent.size === 0 ? NO_SUB_THREADS : byParent;
 }
 
 /** Provider-native
@@ -377,7 +435,10 @@ export function createEnvironmentThreadShellAtoms(input: {
       const next = new Map(flags);
       for (const [environmentId, tasks] of tasksByDelegator) {
         const delegated = tasks.flatMap(({ runsIn, thread, parentThreadId }) => {
-          const own = rolledUpRequest(thread, subagentRequest(thread));
+          // Only the task's own environment wakes a coordinator for a question, and the
+          // coordinator here is on another one, so the task's own question needs the user.
+          const asked = rolledUpRequest(thread, subagentRequest(thread));
+          const own = asked === "user_input" ? "user_only_input" : asked;
           const nested = requestsOf(runsIn).get(thread.id);
           const request = own === "approval" ? own : (nested ?? own);
           return request === null ? [] : [{ parentThreadId, request }];

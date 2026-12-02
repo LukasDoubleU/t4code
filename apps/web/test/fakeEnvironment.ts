@@ -236,6 +236,11 @@ export interface FakeThread {
   readonly providerSubagentOf?: ThreadId;
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
+  /** Makes this a task delegated from that thread, as a linked environment runs one. */
+  readonly delegatedFrom?: ThreadId;
+  /** Its shell reports this pending runtime request. */
+  readonly pendingRequestKind?: "user_input" | "command";
+  readonly archived?: true;
   readonly id: ThreadId;
   readonly title: string;
   /** Defaults to GPT-5.4 on Codex. */
@@ -344,13 +349,29 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
       ...(thread.sideChatOf ? { sideChat: true } : {}),
     },
     forkedFrom: null,
+    ...(thread.delegatedFrom === undefined
+      ? {}
+      : {
+          delegatedFrom: {
+            environmentId: ENVIRONMENT_ID,
+            threadId: thread.delegatedFrom,
+            title: "Delegating thread",
+          },
+        }),
     createdBy: thread.providerSubagentOf ? "agent" : "user",
     creationSource: thread.providerSubagentOf ? "provider" : "web",
     latestRunId: latest?.id ?? null,
     activeRunId: null,
     // Idle reads as waiting on the user, which shows a per-second duration in the sidebar.
     status: latest ? "completed" : "idle",
-    pendingRuntimeRequest: null,
+    pendingRuntimeRequest:
+      thread.pendingRequestKind === undefined
+        ? null
+        : {
+            id: RuntimeRequestId.make(`${thread.id}-pending`),
+            kind: thread.pendingRequestKind,
+            createdAt: AT,
+          },
     latestVisibleMessage: null,
     latestUserMessageAt: thread.latestUserMessageAt ?? AT,
     hasActionableProposedPlan: false,
@@ -358,7 +379,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     visibleItemCount: thread.items.length,
     createdAt: AT,
     updatedAt: AT,
-    archivedAt: null,
+    archivedAt: thread.archived ? AT : null,
     settledOverride: thread.olderSettled ? "settled" : null,
     settledAt: thread.olderSettled ? AT : null,
     pinnedAt: thread.pinnedAt ?? null,

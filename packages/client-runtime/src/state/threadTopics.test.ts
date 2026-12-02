@@ -44,6 +44,21 @@ function topicOf(
 }
 
 describe("resolveThreadTopicOf", () => {
+  it("makes a task delegated from an expert on another machine its topic, even a fork's", () => {
+    const expert = ref("thread-expert:fork", remote);
+    const resolve = (experts: readonly ScopedThreadRef[]) =>
+      resolveThreadTopicOf({
+        ref: ref("task"),
+        thread: { delegatedFrom: { ...expert, title: "Expert" } },
+        lookup: () => undefined,
+        isExpert: (target) =>
+          experts.some((candidate) => threadKey(candidate) === threadKey(target)),
+      });
+    const found = resolve([expert]);
+    expect(found === null ? null : threadKey(found)).toBe(threadKey(expert));
+    expect(resolve([])).toBeNull();
+  });
+
   it("makes a thread an expert launched its topic, on any machine", () => {
     expect(topicOf(by("expert"), {})).toBe(threadKey(ref("expert")));
     expect(topicOf(by("expert", remote), {}, [ref("expert", remote)])).toBe(

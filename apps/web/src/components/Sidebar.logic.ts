@@ -211,6 +211,8 @@ export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
 export type SidebarSection =
   | "pinned"
   | "topic"
+  // A task another environment runs for the row above it.
+  | "subthread"
   | "active"
   | "working"
   | "background"
@@ -236,9 +238,9 @@ export function resolveSidebarThreadSection(input: {
  */
 export function resolveSidebarRowVariant(
   section: SidebarSection,
-): "card" | "expert" | "topic" | "slim" {
+): "card" | "expert" | "topic" | "subthread" | "slim" {
   if (section === "active" || section === "working") return "card";
-  if (section === "topic") return "topic";
+  if (section === "topic" || section === "subthread") return section;
   return section === "pinned" ? "expert" : "slim";
 }
 
@@ -263,13 +265,13 @@ export function sidebarTopicLinks(
 /** The key of the listed expert whose topic a thread is; see `resolveThreadTopicOf`. */
 export function resolveSidebarTopicOf(input: {
   readonly thread: Pick<SidebarThreadSummary, "environmentId" | "id"> & {
-    readonly source: Pick<ThreadTopicLinks, "launchedBy">;
+    readonly source: Pick<ThreadTopicLinks, "launchedBy" | "delegatedFrom">;
   };
   readonly expertKeys: ReadonlySet<string>;
   readonly links: ReadonlyMap<string, ThreadTopicLinks>;
 }): string | null {
   const { thread, expertKeys, links } = input;
-  if (thread.source.launchedBy === undefined) return null;
+  if (thread.source.launchedBy == null && thread.source.delegatedFrom == null) return null;
   const expert = resolveThreadTopicOf({
     ref: scopeThreadRef(thread.environmentId, thread.id),
     thread: thread.source,
@@ -409,12 +411,12 @@ export function sidebarListItemId(item: SidebarListItem): string {
   return item.kind === "thread" ? item.key : sidebarMarkerId(item.marker);
 }
 
-// Topics sit inside the Experts section, so a slot among them is the Experts'.
+// Topics and sub-threads sit inside their row's section, so a slot among them is that section's.
 function sectionAtSidebarSlot(
   items: readonly SidebarListItem[],
   index: number,
-): Exclude<SidebarSection, "topic"> {
-  let section: Exclude<SidebarSection, "topic"> = "pinned";
+): Exclude<SidebarSection, "topic" | "subthread"> {
+  let section: Exclude<SidebarSection, "topic" | "subthread"> = "pinned";
   for (let i = 0; i < index && i < items.length; i += 1) {
     const item = items[i]!;
     if (item.kind !== "marker") continue;
@@ -458,7 +460,7 @@ export function resolveSidebarDropTarget(
         item.marker === "settled-header"
       )
         break;
-    } else if (item.section === "topic") continue;
+    } else if (item.section === "topic" || item.section === "subthread") continue;
     else if (currentSection === "pinned") pinnedOrder.push(item.key);
     else activeOrder.push(item.key);
   }

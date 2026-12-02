@@ -20,19 +20,20 @@ function upstreamOf(environmentId: ScopedThreadRef["environmentId"], thread: Thr
 }
 
 /**
- * The nearest expert up a launched thread's launchers, through subagents, tasks, other topics and
- * fresh starts, so topics stay flat. No expert at a loop, an unknown thread, or a thread on another
- * environment that is not itself an expert.
+ * The nearest expert up a launched or delegated thread's launchers, through subagents, tasks, other
+ * topics and fresh starts, so topics stay flat. No expert at a loop, an unknown thread, or a thread
+ * on another environment that is not itself an expert.
  */
 export function resolveThreadTopicOf(input: {
   readonly ref: ScopedThreadRef;
-  readonly thread: Pick<ThreadTopicLinks, "launchedBy">;
+  readonly thread: Pick<ThreadTopicLinks, "launchedBy" | "delegatedFrom">;
   readonly lookup: (ref: ScopedThreadRef) => ThreadTopicLinks | undefined;
   readonly isExpert: (ref: ScopedThreadRef) => boolean;
 }): ScopedThreadRef | null {
   const { lookup, isExpert } = input;
   const seen = new Set([threadKey(input.ref)]);
-  let current: ScopedThreadRef | null = input.thread.launchedBy ?? null;
+  let current: ScopedThreadRef | null =
+    input.thread.launchedBy ?? input.thread.delegatedFrom ?? null;
   while (current !== null) {
     const key = threadKey(current);
     if (seen.has(key)) return null;

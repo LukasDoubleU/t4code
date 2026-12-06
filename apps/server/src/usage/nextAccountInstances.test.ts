@@ -183,11 +183,28 @@ describe("planAccountMove", () => {
       type: "stay",
       from: ProviderInstanceId.make("c2"),
       freesUp: { instanceId: ProviderInstanceId.make("c5"), at: 3 * HOUR },
+      unread: [],
     });
     assert.deepStrictEqual(plan(providers, { usedUpUntil: HOUR }), {
       type: "stay",
       from: ProviderInstanceId.make("c2"),
       freesUp: { instanceId: ProviderInstanceId.make("c2"), at: HOUR },
+      unread: [],
+    });
+  });
+
+  it("names the other accounts whose reading is too old to rank", () => {
+    const providers = [
+      provider("c2", "two@example.com", windows({ session: 10, weekly: 10 })),
+      // Its session window ended before now, so the reading no longer says what is left.
+      provider("c5", "five@example.com", windows({ session: 90, weekly: 10, sessionResetsIn: -1 })),
+      provider("c3", "three@example.com", windows({ session: 0, weekly: 100, weeklyResetsIn: 30 })),
+    ];
+    assert.deepStrictEqual(plan(providers, { usedUpUntil: HOUR }), {
+      type: "stay",
+      from: ProviderInstanceId.make("c2"),
+      freesUp: { instanceId: ProviderInstanceId.make("c2"), at: HOUR },
+      unread: [ProviderInstanceId.make("c5")],
     });
   });
 

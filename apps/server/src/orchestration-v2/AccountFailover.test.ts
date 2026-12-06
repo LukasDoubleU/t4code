@@ -22,7 +22,9 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -86,6 +88,7 @@ describe("accountMoveNotice", () => {
           type: "stay",
           from: modelSelection.instanceId,
           freesUp: { instanceId: alternateInstanceId, at: 50 * HOUR },
+          unread: [],
         },
         { now: 0, label, formatTime },
       ),
@@ -148,14 +151,18 @@ const orchestrationAdapter = {
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("these tests never start a provider turn"),
 } as ProviderAdapter.ProviderAdapterV2["Service"];
-const instance = (instanceId: ProviderInstanceId, driverKind = driver) =>
+const instance = (
+  instanceId: ProviderInstanceId,
+  driverKind = driver,
+  instanceSnapshot = { getSnapshot: Effect.succeed({}) } as unknown as ProviderInstance["snapshot"],
+) =>
   ({
     instanceId,
     driverKind,
     continuationIdentity: { driverKind, continuationKey: `${driverKind}:${instanceId}` },
     displayName: instanceId,
     enabled: true,
-    snapshot: { getSnapshot: Effect.succeed({}) } as unknown as ProviderInstance["snapshot"],
+    snapshot: instanceSnapshot,
     orchestrationAdapter: { ...orchestrationAdapter, instanceId, driver: driverKind },
     textGeneration: {} as ProviderInstance["textGeneration"],
   }) satisfies ProviderInstance;
@@ -181,6 +188,35 @@ const layerPlatformTest = Layer.mergeAll(
     resolveLink: () => Effect.die("unused title link"),
   }),
 );
+/** The alternate account as the server last read it, and its instance's usage probe. */
+interface AlternateAccount {
+  readonly reading: ServerProvider;
+  readonly snapshot: ProviderInstance["snapshot"];
+}
+
+// Read before its session window ended, so the reading no longer says what is left.
+const staleAlternate: ServerProvider = {
+  ...snapshot(alternateInstanceId, "c5", "five@example.com", 90),
+  usageLimits: {
+    checkedAt: inHours(-6),
+    windows: usage(90).map((window) =>
+      window.kind === "session" ? { ...window, resetsAt: inHours(-1) } : window,
+    ),
+  },
+};
+
+const probedAlternate = (
+  refreshUsage: NonNullable<ProviderInstance["snapshot"]["refreshUsage"]>,
+  afterProbe: ServerProvider,
+): AlternateAccount => ({
+  reading: staleAlternate,
+  snapshot: {
+    getSnapshot: Effect.succeed(afterProbe),
+    refreshUsage,
+  } as unknown as ProviderInstance["snapshot"],
+});
+const freshAlternate = snapshot(alternateInstanceId, "c5", "five@example.com", 10);
+
 const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
   prefix: "t3-orchestration-v2-account-failover-",
 });
@@ -189,7 +225,7 @@ const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
  * An orchestrator whose server reads `sessionUsed` percent of the thread's account session. With
  * `chain`, the project runs a fallback chain of its one Codex account, then Antigravity.
  */
-const layerRuntime = (sessionUsed: number, chain = false) =>
+const layerRuntime = (sessionUsed: number, chain = false, alternate?: AlternateAccount) =>
   AccountFailover.layerReactor.pipe(
     Layer.provideMerge(
       Layer.mergeAll(RuntimeLayer.layer, RuntimeLayer.layerEventSink, ProjectStore.layer),
@@ -218,7 +254,7 @@ const layerRuntime = (sessionUsed: number, chain = false) =>
                 ]
               : [
                   snapshot(modelSelection.instanceId, "c2", "two@example.com", sessionUsed),
-                  snapshot(alternateInstanceId, "c5", "five@example.com", 10),
+                  alternate?.reading ?? freshAlternate,
                 ],
           ),
         }),
@@ -263,17 +299,23 @@ const layerRuntime = (sessionUsed: number, chain = false) =>
       ),
     ),
     Layer.provide(
-      Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
-        getInstance: (instanceId) =>
-          Effect.succeed(
-            (chain ? chainInstances : instances).find(
-              (candidate) => candidate.instanceId === instanceId,
-            ),
-          ),
-        listInstances: Effect.succeed(chain ? chainInstances : instances),
-        listUnavailable: Effect.succeed([]),
-        streamChanges: Stream.empty,
-        subscribeChanges: Effect.never,
+      Layer.sync(ProviderInstanceRegistry.ProviderInstanceRegistry, () => {
+        const listed = chain
+          ? chainInstances
+          : alternate === undefined
+            ? instances
+            : [
+                instance(modelSelection.instanceId),
+                instance(alternateInstanceId, driver, alternate.snapshot),
+              ];
+        return {
+          getInstance: (instanceId) =>
+            Effect.succeed(listed.find((candidate) => candidate.instanceId === instanceId)),
+          listInstances: Effect.succeed(listed),
+          listUnavailable: Effect.succeed([]),
+          streamChanges: Stream.empty,
+          subscribeChanges: Effect.never,
+        };
       }),
     ),
     // Git, project lookup, setup scripts and task folders, as upstream's turn-start tests stub them.
@@ -742,6 +784,133 @@ it.layer(layerRuntime(100))("a turn on an account its reading shows used up", (i
         [modelSelection.instanceId],
       );
       assert.deepStrictEqual(yield* notices(threadId), []);
+    }),
+  );
+});
+
+/** Starts a thread's first turn and ends it on its account's usage limit. */
+const limitedTurn = Effect.fn("AccountFailoverTest.limitedTurn")(function* (name: string) {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const threadId = yield* createThread(name);
+  yield* sendMessage(threadId, "Start work.", "defer_start");
+  const [source] = (yield* orchestrator.getThreadProjection(threadId)).runs as [OrchestrationV2Run];
+  return { threadId, source, failed: yield* failOnUsageLimit(source) };
+});
+
+/** The turn stayed on its used-up account, as when no other account's reading shows room. */
+const assertStayed = Effect.fn("AccountFailoverTest.assertStayed")(function* (
+  threadId: ThreadId,
+  source: OrchestrationV2Run,
+) {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const projection = yield* orchestrator.getThreadProjection(threadId);
+  assert.deepStrictEqual(
+    projection.runs.map((run) => run.id),
+    [source.id],
+  );
+  assert.deepStrictEqual(yield* notices(threadId), [
+    {
+      runId: source.id,
+      message: `No other account is ready. c2 frees up first, at ${AccountFailover.formatResetTime(HOUR, 0)}.`,
+    },
+  ]);
+});
+
+it.layer(layerRuntime(10, false, probedAlternate(Effect.void, freshAlternate)))(
+  "a turn that hits its limit while the other account's reading is stale",
+  (it) => {
+    it.effect("reads that account's usage, then moves there", () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const reactor = yield* AccountFailover.AccountFailoverReactor;
+        const { threadId, source, failed } = yield* limitedTurn("stale-reading");
+
+        yield* reactor.handle(failed);
+
+        const moved = yield* orchestrator.getThreadProjection(threadId);
+        assert.deepStrictEqual(
+          moved.runs.map((run) => run.providerInstanceId),
+          [modelSelection.instanceId, alternateInstanceId],
+        );
+        assert.deepStrictEqual(yield* notices(threadId), [
+          {
+            runId: source.id,
+            message: `Moved from c2 to c5: c2's usage limit is reached until ${AccountFailover.formatResetTime(HOUR, 0)}.`,
+          },
+        ]);
+      }),
+    );
+  },
+);
+
+it.layer(layerRuntime(100, false, probedAlternate(Effect.void, freshAlternate)))(
+  "a turn on a used-up account while the other account's reading is stale",
+  (it) => {
+    it.effect("reads that account's usage, then starts there", () =>
+      Effect.gen(function* () {
+        const threads = yield* ThreadManagementService.ThreadManagementService;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = yield* createThread("stale-reading-start");
+
+        yield* threads.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`${threadId}:hello`),
+          threadId,
+          messageId: MessageId.make(`${threadId}:hello`),
+          text: "Hello",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+
+        const projection = yield* orchestrator.getThreadProjection(threadId);
+        assert.deepStrictEqual(
+          projection.runs.map((run) => run.providerInstanceId),
+          [alternateInstanceId],
+        );
+      }),
+    );
+  },
+);
+
+it.layer(
+  layerRuntime(10, false, probedAlternate(Effect.die("usage probe failed"), staleAlternate)),
+)("a turn that hits its limit while the other account's usage probe fails", (it) => {
+  it.effect("stays, as without the probe", () =>
+    Effect.gen(function* () {
+      const reactor = yield* AccountFailover.AccountFailoverReactor;
+      const { threadId, source, failed } = yield* limitedTurn("failed-probe");
+
+      yield* reactor.handle(failed);
+
+      yield* assertStayed(threadId, source);
+    }),
+  );
+});
+
+const slowProbeStarted = Deferred.makeUnsafe<void>();
+it.layer(
+  layerRuntime(
+    10,
+    false,
+    probedAlternate(
+      Deferred.succeed(slowProbeStarted, undefined).pipe(Effect.andThen(Effect.never)),
+      freshAlternate,
+    ),
+  ),
+)("a turn that hits its limit while the other account's usage probe hangs", (it) => {
+  it.effect("stays once the wait for the reading runs out", () =>
+    Effect.gen(function* () {
+      const reactor = yield* AccountFailover.AccountFailoverReactor;
+      const { threadId, source, failed } = yield* limitedTurn("slow-probe");
+
+      const handling = yield* reactor.handle(failed).pipe(Effect.forkChild);
+      yield* Deferred.await(slowProbeStarted);
+      yield* TestClock.adjust(AccountFailover.USAGE_READ_WAIT);
+      yield* Fiber.join(handling);
+
+      yield* assertStayed(threadId, source);
     }),
   );
 });

@@ -968,9 +968,25 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    autoRedeemResetCredits: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.annotateKey({
+        title: "Use banked resets automatically",
+        description:
+          "When a turn hits this account's usage limit, redeem a banked reset that refills it if no other account is ready and the wait is over 6 hours, or if the reset expires within 48 hours. Also lets agents redeem this account's resets.",
+        providerSettingsForm: { control: "switch", clearWhenEmpty: "omit" },
+      }),
+    ),
   },
   {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
+    order: [
+      "binaryPath",
+      "homePath",
+      "autoCompactWindow",
+      "idleCompaction",
+      "autoRedeemResetCredits",
+      "launchArgs",
+    ],
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;

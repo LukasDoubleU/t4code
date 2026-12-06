@@ -14,6 +14,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
+  type ServerProviderResetCredits,
   type ServerProviderUsageWindow,
   ThreadId,
   TurnItemId,
@@ -166,7 +167,6 @@ const instance = (
     orchestrationAdapter: { ...orchestrationAdapter, instanceId, driver: driverKind },
     textGeneration: {} as ProviderInstance["textGeneration"],
   }) satisfies ProviderInstance;
-const instances = [instance(modelSelection.instanceId), instance(alternateInstanceId)];
 
 // The fallback chain's second entry runs on another driver.
 const antigravityDriver = ProviderDriverKind.make("antigravity");
@@ -217,6 +217,84 @@ const probedAlternate = (
 });
 const freshAlternate = snapshot(alternateInstanceId, "c5", "five@example.com", 10);
 
+/** The thread's account with its weekly window used up for three days and resets banked. */
+interface BankedAccount {
+  readonly reading: ServerProvider;
+  readonly instance: ProviderInstance;
+}
+
+const weeklyUsedUp = (
+  instanceId: ProviderInstanceId,
+  displayName: string,
+  email: string,
+  resetCredits?: ServerProviderResetCredits,
+): ServerProvider => {
+  const reading = snapshot(instanceId, displayName, email, 10);
+  return {
+    ...reading,
+    usageLimits: {
+      checkedAt: inHours(0),
+      windows: usage(10).map((window) =>
+        window.kind === "weekly" ? { ...window, usedPercent: 100, resetsAt: inHours(72) } : window,
+      ),
+      ...(resetCredits === undefined ? {} : { resetCredits }),
+    },
+  };
+};
+
+const weeklyResets = (count: number, expiresInHours: number): ServerProviderResetCredits => ({
+  availableCount: count,
+  nextExpiresAt: inHours(expiresInHours),
+  nextCreditId: "weekly_credit",
+  options: [
+    {
+      creditId: "weekly_credit",
+      label: "Weekly reset",
+      description: "Refills your weekly limit.",
+      kind: "weekly",
+      availableCount: count,
+      expiresAt: inHours(expiresInHours),
+    },
+  ],
+});
+
+/** Records each redemption in `redeemed`; after one the account shows a reset fewer. */
+const bankedAccount = (
+  expiresInHours: number,
+  redeemed: Array<string | undefined>,
+): BankedAccount => {
+  const reading = weeklyUsedUp(
+    modelSelection.instanceId,
+    "c2",
+    "two@example.com",
+    weeklyResets(2, expiresInHours),
+  );
+  let current = reading;
+  return {
+    reading,
+    instance: {
+      ...instance(modelSelection.instanceId, driver, {
+        getSnapshot: Effect.sync(() => current),
+        refreshUsage: Effect.void,
+      } as unknown as ProviderInstance["snapshot"]),
+      displayName: "c2",
+      consumeResetCredit: (creditId) =>
+        Effect.sync(() => {
+          redeemed.push(creditId);
+          current = {
+            ...snapshot(modelSelection.instanceId, "c2", "two@example.com", 10),
+            usageLimits: {
+              checkedAt: inHours(0),
+              windows: usage(10),
+              resetCredits: weeklyResets(1, expiresInHours),
+            },
+          };
+          return "reset" as const;
+        }),
+    },
+  };
+};
+
 const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
   prefix: "t3-orchestration-v2-account-failover-",
 });
@@ -225,7 +303,12 @@ const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
  * An orchestrator whose server reads `sessionUsed` percent of the thread's account session. With
  * `chain`, the project runs a fallback chain of its one Codex account, then Antigravity.
  */
-const layerRuntime = (sessionUsed: number, chain = false, alternate?: AlternateAccount) =>
+const layerRuntime = (
+  sessionUsed: number,
+  chain = false,
+  alternate?: AlternateAccount,
+  banked?: BankedAccount,
+) =>
   AccountFailover.layerReactor.pipe(
     Layer.provideMerge(
       Layer.mergeAll(RuntimeLayer.layer, RuntimeLayer.layerEventSink, ProjectStore.layer),
@@ -253,7 +336,8 @@ const layerRuntime = (sessionUsed: number, chain = false, alternate?: AlternateA
                   },
                 ]
               : [
-                  snapshot(modelSelection.instanceId, "c2", "two@example.com", sessionUsed),
+                  banked?.reading ??
+                    snapshot(modelSelection.instanceId, "c2", "two@example.com", sessionUsed),
                   alternate?.reading ?? freshAlternate,
                 ],
           ),
@@ -292,7 +376,11 @@ const layerRuntime = (sessionUsed: number, chain = false, alternate?: AlternateA
             }
           : {
               providerInstances: {
-                [modelSelection.instanceId]: { driver: "codex", enabled: true },
+                [modelSelection.instanceId]: {
+                  driver: "codex",
+                  enabled: true,
+                  ...(banked === undefined ? {} : { config: { autoRedeemResetCredits: true } }),
+                },
                 [alternateInstanceId]: { driver: "codex", enabled: true },
               },
             },
@@ -302,12 +390,12 @@ const layerRuntime = (sessionUsed: number, chain = false, alternate?: AlternateA
       Layer.sync(ProviderInstanceRegistry.ProviderInstanceRegistry, () => {
         const listed = chain
           ? chainInstances
-          : alternate === undefined
-            ? instances
-            : [
-                instance(modelSelection.instanceId),
-                instance(alternateInstanceId, driver, alternate.snapshot),
-              ];
+          : [
+              banked?.instance ?? instance(modelSelection.instanceId),
+              alternate === undefined
+                ? instance(alternateInstanceId)
+                : instance(alternateInstanceId, driver, alternate.snapshot),
+            ];
         return {
           getInstance: (instanceId) =>
             Effect.succeed(listed.find((candidate) => candidate.instanceId === instanceId)),
@@ -989,3 +1077,109 @@ it.layer(layerRuntime(10, true))("a turn on a provider fallback chain", (it) => 
     }),
   );
 });
+
+const lapsingRedemptions: Array<string | undefined> = [];
+it.layer(layerRuntime(10, false, undefined, bankedAccount(24, lapsingRedemptions)))(
+  "a turn whose account has a banked reset about to lapse",
+  (it) => {
+    it.effect("redeems it and continues on its account, though another one is ready", () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const reactor = yield* AccountFailover.AccountFailoverReactor;
+        const threadId = yield* createThread("lapsing-reset");
+        yield* sendMessage(threadId, "Start work.", "defer_start");
+        const [source] = (yield* orchestrator.getThreadProjection(threadId)).runs as [
+          OrchestrationV2Run,
+        ];
+
+        yield* reactor.handle(yield* failOnUsageLimit(source));
+
+        assert.deepStrictEqual(lapsingRedemptions, ["weekly_credit"]);
+        const after = yield* orchestrator.getThreadProjection(threadId);
+        const continuation = after.runs.find((run) => run.id !== source.id)!;
+        assert.equal(continuation.providerInstanceId, modelSelection.instanceId);
+        assert.equal(continuation.manualContinuationOfRunId, source.id);
+        assert.deepStrictEqual(yield* notices(threadId), [
+          {
+            runId: source.id,
+            message: `Redeemed a banked reset on c2 (Weekly reset) before it expires at ${AccountFailover.formatResetTime(24 * HOUR, 0)}. 1 banked reset left.`,
+          },
+        ]);
+
+        // A failure of the continuation spends no second reset and does not move.
+        yield* reactor.handle(yield* failOnUsageLimit(continuation));
+        assert.deepStrictEqual(lapsingRedemptions, ["weekly_credit"]);
+        assert.lengthOf((yield* orchestrator.getThreadProjection(threadId)).runs, 2);
+      }),
+    );
+  },
+);
+
+const blockedAlternate = weeklyUsedUp(alternateInstanceId, "c5", "five@example.com");
+const longWaitRedemptions: Array<string | undefined> = [];
+it.layer(
+  layerRuntime(
+    10,
+    false,
+    {
+      reading: blockedAlternate,
+      snapshot: {
+        getSnapshot: Effect.succeed(blockedAlternate),
+        refreshUsage: Effect.void,
+      } as unknown as ProviderInstance["snapshot"],
+    },
+    bankedAccount(300, longWaitRedemptions),
+  ),
+)("a turn whose account would wait days, with no other account ready", (it) => {
+  it.effect("redeems a banked reset that refills the used-up window", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const reactor = yield* AccountFailover.AccountFailoverReactor;
+      const threadId = yield* createThread("long-wait-reset");
+      yield* sendMessage(threadId, "Start work.", "defer_start");
+      const [source] = (yield* orchestrator.getThreadProjection(threadId)).runs as [
+        OrchestrationV2Run,
+      ];
+
+      yield* reactor.handle(yield* failOnUsageLimit(source));
+
+      assert.deepStrictEqual(longWaitRedemptions, ["weekly_credit"]);
+      const continuation = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+        (run) => run.id !== source.id,
+      )!;
+      assert.equal(continuation.providerInstanceId, modelSelection.instanceId);
+      assert.deepStrictEqual(yield* notices(threadId), [
+        {
+          runId: source.id,
+          message: `Redeemed a banked reset on c2 (Weekly reset) instead of waiting until ${AccountFailover.formatResetTime(72 * HOUR, 0)}. 1 banked reset left.`,
+        },
+      ]);
+    }),
+  );
+});
+
+const keptRedemptions: Array<string | undefined> = [];
+it.layer(layerRuntime(10, false, undefined, bankedAccount(300, keptRedemptions)))(
+  "a turn whose account has a banked reset, with another account ready",
+  (it) => {
+    it.effect("keeps the reset and moves", () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const reactor = yield* AccountFailover.AccountFailoverReactor;
+        const threadId = yield* createThread("kept-reset");
+        yield* sendMessage(threadId, "Start work.", "defer_start");
+        const [source] = (yield* orchestrator.getThreadProjection(threadId)).runs as [
+          OrchestrationV2Run,
+        ];
+
+        yield* reactor.handle(yield* failOnUsageLimit(source));
+
+        assert.deepStrictEqual(keptRedemptions, []);
+        const continuation = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+          (run) => run.id !== source.id,
+        )!;
+        assert.equal(continuation.providerInstanceId, alternateInstanceId);
+      }),
+    );
+  },
+);

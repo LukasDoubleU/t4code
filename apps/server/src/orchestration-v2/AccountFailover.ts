@@ -44,6 +44,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { bankedResetNotice, chooseBankedReset, usesBankedResets } from "../usage/bankedResets.ts";
 import { type AccountMove, planAccountMove } from "../usage/nextAccountInstances.ts";
 import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
 import {
@@ -62,6 +63,7 @@ const DAY = 24 * 60 * 60_000;
 /** How long planning a move waits for another account's fresh usage reading. */
 export const USAGE_READ_WAIT = Duration.seconds(10);
 const NOTICE_KEY = "account";
+const RESET_NOTICE_KEY = "reset";
 const FALLBACK_NOTICE_KEY = "fallback";
 
 /** A reset time in the server's zone; one more than a day away names its weekday. */
@@ -117,6 +119,14 @@ export interface AccountFailoverPolicyShape {
     readonly usedUpUntil?: number | null;
     readonly busyInstances: ReadonlySet<ProviderInstanceId>;
   }) => Effect.Effect<AccountPlan | null>;
+  /**
+   * After a usage-limit failure, redeems a banked reset of the turn's account when its settings
+   * allow it and the reset rules call for one. Returns the thread's notice, or null.
+   */
+  readonly redeemReset: (input: {
+    readonly selection: ModelSelection;
+    readonly move: AccountMove | null;
+  }) => Effect.Effect<string | null>;
 }
 
 /**
@@ -163,6 +173,52 @@ export const layerPolicy = Layer.effect(
       return usageLimits === undefined ? [] : [[instanceId, usageLimits] as const];
     });
 
+    const redeemReset: AccountFailoverPolicyShape["redeemReset"] = Effect.fn(
+      "AccountFailoverPolicy.redeemReset",
+    )(
+      function* (input) {
+        const instanceId = input.selection.instanceId;
+        const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
+        if (!usesBankedResets(settings, instanceId)) return null;
+        const instance = yield* instances.getInstance(instanceId);
+        const consume = instance?.consumeResetCredit;
+        if (instance === undefined || !instance.enabled || consume === undefined) return null;
+        // Read the account again: the windows that block it decide which reset frees it.
+        const [fresh] = yield* readUsage(instanceId);
+        const limits = fresh?.[1] ?? (yield* instance.snapshot.getSnapshot).usageLimits;
+        const now = yield* Clock.currentTimeMillis;
+        const choice = chooseBankedReset({
+          limits,
+          model: input.selection.model,
+          now,
+          anotherAccountReady: input.move?.type === "move",
+        });
+        if (choice === null) return null;
+        const outcome = yield* consume(choice.option.creditId);
+        if (outcome !== "reset") {
+          yield* Effect.logInfo("a banked reset was not redeemed", { instanceId, outcome });
+          return null;
+        }
+        const after = (yield* instance.snapshot.getSnapshot).usageLimits?.resetCredits;
+        return bankedResetNotice({
+          choice,
+          account: instance.displayName ?? instanceId,
+          left:
+            after?.availableCount ?? Math.max(0, (limits?.resetCredits?.availableCount ?? 1) - 1),
+          time: (at) => formatResetTime(at, now),
+        });
+      },
+      (effect, input) =>
+        effect.pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("redeeming a banked reset failed", {
+              instanceId: input.selection.instanceId,
+              cause,
+            }).pipe(Effect.as(null)),
+          ),
+        ),
+    );
+
     return {
       plan: Effect.fn("AccountFailoverPolicy.plan")(function* (input) {
         const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
@@ -208,6 +264,7 @@ export const layerPolicy = Layer.effect(
           waitingNotice: accountMoveNotice(move, { now, label, waitsForBackgroundWork: true }),
         };
       }),
+      redeemReset,
     };
   }),
 );
@@ -439,6 +496,47 @@ const make = Effect.gen(function* () {
     });
   });
 
+  /**
+   * Resumes a used-up turn natively on `instanceId`, its own account after a reset or the next
+   * one; false when that would end the account's background work.
+   */
+  const continueTurn = Effect.fn("AccountFailover.continueTurn")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly run: OrchestrationV2Run;
+    readonly runs: ReadonlyArray<OrchestrationV2Run>;
+    readonly attempt: string;
+    readonly instanceId: ProviderInstanceId;
+  }) {
+    const moved = yield* orchestrator
+      .dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`server:account-failover:${input.attempt}`),
+        threadId: input.threadId,
+        messageId: accountFailoverMessageId(input.run.id),
+        // A manual continuation resumes natively; the conversation gets no message text.
+        text: "",
+        attachments: [],
+        modelSelection: { ...input.run.modelSelection, instanceId: input.instanceId },
+        manualContinuationOfRunId: input.run.id,
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "agent",
+        creationSource: "server",
+      })
+      .pipe(
+        Effect.as(true),
+        Effect.catchIf(endsBackgroundWork, () => Effect.succeed(false)),
+      );
+    if (moved && input.runs.some((candidate) => candidate.status === "queued")) {
+      // As Resume does after a limit: messages waiting behind the failed turn follow it.
+      yield* orchestrator.dispatch({
+        type: "queue.resume",
+        commandId: CommandId.make(`server:account-failover:queue:${input.attempt}`),
+        threadId: input.threadId,
+      });
+    }
+    return moved;
+  });
+
   // Runs for every run update and creation; all but a failed, interrupted or queued run return
   // at once. A run queued behind the limited one is a wake, often from background work ending:
   // that work may have held the move back, so the move is tried again.
@@ -529,6 +627,30 @@ const make = Effect.gen(function* () {
         usedUpUntil: Number.isFinite(resetAt) ? resetAt : null,
         busyInstances: yield* sessions.busyInstances,
       });
+      // Only the failure itself redeems: a wake behind it would spend a second reset on it.
+      const resetNotice =
+        failedRunId === undefined
+          ? null
+          : yield* policy.redeemReset({
+              selection: run.modelSelection,
+              move: plan?.move ?? null,
+            });
+      if (resetNotice !== null) {
+        yield* continueTurn({
+          threadId: event.threadId,
+          run,
+          runs: projection.runs,
+          attempt: run.id,
+          instanceId: run.modelSelection.instanceId,
+        });
+        yield* orchestrator.recordRunNotice({
+          threadId: event.threadId,
+          runId: run.id,
+          key: RESET_NOTICE_KEY,
+          message: resetNotice,
+        });
+        return;
+      }
       if (plan === null) {
         yield* Effect.logInfo("no account to move a used-up thread to", {
           threadId: event.threadId,
@@ -541,35 +663,14 @@ const make = Effect.gen(function* () {
       const attempt = queuedRunId === undefined ? run.id : `${run.id}:${queuedRunId}`;
       let notice = plan.notice;
       if (plan.move.type === "move") {
-        const moved = yield* orchestrator
-          .dispatch({
-            type: "message.dispatch",
-            commandId: CommandId.make(`server:account-failover:${attempt}`),
-            threadId: event.threadId,
-            messageId: accountFailoverMessageId(run.id),
-            // A manual continuation resumes natively; the conversation gets no message text.
-            text: "",
-            attachments: [],
-            modelSelection: { ...run.modelSelection, instanceId: plan.move.to },
-            manualContinuationOfRunId: run.id,
-            dispatchMode: { type: "start_immediately" },
-            createdBy: "agent",
-            creationSource: "server",
-          })
-          .pipe(
-            Effect.as(true),
-            Effect.catchIf(endsBackgroundWork, () => Effect.succeed(false)),
-          );
-        if (!moved) {
-          notice = plan.waitingNotice;
-        } else if (projection.runs.some((candidate) => candidate.status === "queued")) {
-          // As Resume does after a limit: messages waiting behind the failed turn follow it.
-          yield* orchestrator.dispatch({
-            type: "queue.resume",
-            commandId: CommandId.make(`server:account-failover:queue:${attempt}`),
-            threadId: event.threadId,
-          });
-        }
+        const moved = yield* continueTurn({
+          threadId: event.threadId,
+          run,
+          runs: projection.runs,
+          attempt,
+          instanceId: plan.move.to,
+        });
+        if (!moved) notice = plan.waitingNotice;
       }
       yield* orchestrator.recordRunNotice({
         threadId: event.threadId,

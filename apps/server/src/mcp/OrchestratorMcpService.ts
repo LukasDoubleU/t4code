@@ -17,6 +17,8 @@ import {
   OrchestratorMcpFailure,
   type OrchestratorMcpCapabilitiesInput,
   type OrchestratorMcpCapabilitiesResult,
+  type OrchestratorMcpRedeemResetInput,
+  type OrchestratorMcpRedeemResetResult,
   type OrchestratorMcpModelOption,
   type OrchestratorMcpCreateThreadsInput,
   type OrchestratorMcpCreateThreadsResult,
@@ -122,7 +124,9 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import { redeemResetCredit } from "../provider/redeemResetCredit.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -150,6 +154,7 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import { agentResetCredits, usesBankedResets } from "../usage/bankedResets.ts";
 import { loadNextAccounts } from "../usage/nextAccountInstances.ts";
 import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
 
@@ -191,6 +196,9 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input?: OrchestratorMcpCapabilitiesInput,
   ) => Effect.Effect<OrchestratorMcpCapabilitiesResult, OrchestratorMcpFailure>;
+  readonly redeemReset: (
+    input: OrchestratorMcpRedeemResetInput,
+  ) => Effect.Effect<OrchestratorMcpRedeemResetResult, OrchestratorMcpFailure>;
   readonly delegateTask: (
     scope: McpInvocationScope,
     input: OrchestratorMcpDelegateTaskInput,
@@ -1437,6 +1445,9 @@ const make = Effect.gen(function* () {
   // Optional like the routing of tools to linked environments: without it, listings stay here.
   const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
   const usageLimitSources = yield* Effect.serviceOption(UsageLimitSources.UsageLimitSources);
+  const providerInstances = yield* Effect.serviceOption(
+    ProviderInstanceRegistry.ProviderInstanceRegistry,
+  );
   // Without live sessions, as in most tests, no account ranks as busy.
   const providerSessions = yield* Effect.serviceOption(
     ProviderSessionManager.ProviderSessionManagerV2,
@@ -2946,6 +2957,10 @@ const make = Effect.gen(function* () {
             orchestrationCapableInstanceIds.has(provider.instanceId),
           );
           const nextAccount = nextAccounts.get(provider.instanceId);
+          const resetCredits = agentResetCredits(
+            provider.usageLimits?.resetCredits,
+            usesBankedResets(settings, provider.instanceId),
+          );
           const { listed, omitted } = listCapabilityModels({
             provider,
             preferences: settings.providerModelPreferences?.[provider.instanceId],
@@ -2981,6 +2996,7 @@ const make = Effect.gen(function* () {
             canRunCrossProviderChildTask: constraints.length === 0,
             constraints,
             ...(nextAccount === undefined ? {} : { nextAccount }),
+            ...(resetCredits === undefined ? {} : { resetCredits }),
           };
         }),
         features: {
@@ -2994,6 +3010,30 @@ const make = Effect.gen(function* () {
           maxBatchThreads: 20,
         },
       };
+    }),
+    redeemReset: Effect.fn("OrchestratorMcpService.redeemReset")(function* (input) {
+      const instanceId = input.providerInstanceId;
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+      );
+      if (!usesBankedResets(settings, instanceId)) {
+        return yield* failure(
+          "capability_denied",
+          `Banked resets of ${instanceId} are off. The user can turn on "Use banked resets automatically" for it in Settings → Providers.`,
+        );
+      }
+      if (Option.isNone(providerInstances)) {
+        return yield* failure("provider_unavailable", "Provider instances are unavailable.");
+      }
+      const { outcome } = yield* redeemResetCredit(providerInstances.value, {
+        instanceId,
+        creditId: input.creditId,
+      }).pipe(Effect.mapError((error) => failure("provider_unavailable", error.detail)));
+      const provider = (yield* loadProviders).find(
+        (candidate) => candidate.instanceId === instanceId,
+      );
+      const resetCredits = agentResetCredits(provider?.usageLimits?.resetCredits, true);
+      return { outcome, ...(resetCredits === undefined ? {} : { resetCredits }) };
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const environmentId =

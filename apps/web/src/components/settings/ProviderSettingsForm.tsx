@@ -110,6 +110,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
   ["CLAUDE_CONFIG_DIR path", msg("CLAUDE_CONFIG_DIR path")],
   ["Auto-compact after", msg("Auto-compact after")],
   ["Compact idle threads", msg("Compact idle threads")],
+  ["Use banked resets automatically", msg("Use banked resets automatically")],
   ["Sign-in method", msg("Sign-in method")],
   ["API key", msg("API key")],
   ["GCP project", msg("GCP project")],
@@ -159,6 +160,12 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
     "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
     msg(
       "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
+    ),
+  ],
+  [
+    "When a turn hits this account's usage limit, redeem a banked reset that refills it if no other account is ready and the wait is over 6 hours, or if the reset expires within 48 hours. Also lets agents redeem this account's resets.",
+    msg(
+      "When a turn hits this account's usage limit, redeem a banked reset that refills it if no other account is ready and the wait is over 6 hours, or if the reset expires within 48 hours. Also lets agents redeem this account's resets.",
     ),
   ],
   [

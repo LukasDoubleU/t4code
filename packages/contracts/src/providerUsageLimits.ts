@@ -23,12 +23,23 @@ export const ServerProviderUsageWindow = Schema.Struct({
 });
 export type ServerProviderUsageWindow = typeof ServerProviderUsageWindow.Type;
 
+/** What a banked reset refills: the session window, the weekly one, Fable's weekly allowance, or both. */
+export const ServerProviderResetCreditKind = Schema.Literals([
+  "session",
+  "weekly",
+  "fable",
+  "full",
+]);
+export type ServerProviderResetCreditKind = typeof ServerProviderResetCreditKind.Type;
+
 /** One kind of banked reset, such as Claude's weekly reset or its Fable-only reset. */
 export const ServerProviderResetCreditOption = Schema.Struct({
   creditId: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
   description: TrimmedNonEmptyString,
+  kind: Schema.optional(ServerProviderResetCreditKind),
   availableCount: NonNegativeInt,
+  /** When the reset `creditId` names expires, the first of its kind to. */
   expiresAt: Schema.optional(IsoDateTime),
 });
 export type ServerProviderResetCreditOption = typeof ServerProviderResetCreditOption.Type;

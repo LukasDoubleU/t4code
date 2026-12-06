@@ -46,6 +46,10 @@ import {
 } from "./orchestrationV2.ts";
 import { ProviderOptionSelection, ProviderOptionSelectionValue } from "./model.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
+import {
+  ProviderConsumeResetCreditOutcome,
+  ServerProviderResetCreditKind,
+} from "./providerUsageLimits.ts";
 
 const OrchestratorMcpPrompt = TrimmedNonEmptyString.check(Schema.isMaxLength(120_000));
 const OrchestratorMcpTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
@@ -752,6 +756,23 @@ export const OrchestratorMcpModelOption = Schema.Struct({
 });
 export type OrchestratorMcpModelOption = typeof OrchestratorMcpModelOption.Type;
 
+export const OrchestratorMcpResetCredits = Schema.Struct({
+  availableCount: NonNegativeInt,
+  nextExpiresAt: Schema.optional(IsoDateTime),
+  options: Schema.Array(
+    Schema.Struct({
+      creditId: TrimmedNonEmptyString,
+      label: Schema.String,
+      refills: Schema.optional(ServerProviderResetCreditKind),
+      availableCount: NonNegativeInt,
+      expiresAt: Schema.optional(IsoDateTime),
+    }),
+  ),
+  /** Whether the instance's settings let agents and usage-limit failures redeem them. */
+  redeemable: Schema.Boolean,
+});
+export type OrchestratorMcpResetCredits = typeof OrchestratorMcpResetCredits.Type;
+
 export const OrchestratorMcpProviderCapability = Schema.Struct({
   providerInstanceId: ProviderInstanceId,
   driverKind: ProviderDriverKind,
@@ -778,8 +799,28 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
   nextAccount: Schema.optional(
     Schema.Struct({ place: Schema.Number, recommended: Schema.Boolean, reason: Schema.String }),
   ),
+  /** The account's banked rate-limit resets. Absent when it has none. */
+  resetCredits: Schema.optional(OrchestratorMcpResetCredits),
 });
 export type OrchestratorMcpProviderCapability = typeof OrchestratorMcpProviderCapability.Type;
+
+export const OrchestratorMcpRedeemResetInput = Schema.Struct({
+  providerInstanceId: ProviderInstanceId,
+  creditId: Schema.optional(
+    TrimmedNonEmptyString.annotate({
+      description:
+        "From `resetCredits.options` in `orchestrator_capabilities`. Omit for the account's next reset.",
+    }),
+  ),
+});
+export type OrchestratorMcpRedeemResetInput = typeof OrchestratorMcpRedeemResetInput.Type;
+
+export const OrchestratorMcpRedeemResetResult = Schema.Struct({
+  outcome: ProviderConsumeResetCreditOutcome,
+  /** What the account has left after it. */
+  resetCredits: Schema.optional(OrchestratorMcpResetCredits),
+});
+export type OrchestratorMcpRedeemResetResult = typeof OrchestratorMcpRedeemResetResult.Type;
 
 export const OrchestratorMcpEnvironmentLink = Schema.Struct({
   environmentId: EnvironmentId,

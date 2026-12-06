@@ -80,6 +80,8 @@ describe("claudeResetCreditsToContract", () => {
         next_grant_id: "weekly_a",
         grants: [
           grant({ id: "weekly_a", clears: ["seven_day"], ends_at: "2026-12-10T22:00:00Z" }),
+          // Listed second, it lapses first, so it is the weekly reset to spend.
+          grant({ id: "weekly_b", clears: ["seven_day"], ends_at: "2026-10-02T00:00:00Z" }),
           grant({
             id: "fable_a",
             clears: ["seven_day_overage_included"],
@@ -94,17 +96,19 @@ describe("claudeResetCreditsToContract", () => {
       NOW,
     );
     expect(
-      credits?.options?.map(({ creditId, label, availableCount }) => [
+      credits?.options?.map(({ creditId, label, kind, availableCount, expiresAt }) => [
         creditId,
         label,
+        kind,
         availableCount,
+        expiresAt,
       ]),
     ).toEqual([
-      ["session_a", "5-hour reset", 1],
-      ["weekly_a", "Weekly reset", 1],
-      ["fable_a", "Fable reset", 2],
+      ["session_a", "5-hour reset", "session", 1, undefined],
+      ["weekly_b", "Weekly reset", "weekly", 2, "2026-10-02T00:00:00.000Z"],
+      ["fable_a", "Fable reset", "fable", 2, "2027-03-09T07:59:00.000Z"],
     ]);
-    expect(credits).toMatchObject({ availableCount: 4, nextCreditId: "weekly_a" });
+    expect(credits).toMatchObject({ availableCount: 5, nextCreditId: "weekly_a" });
   });
 
   it("offers nothing to redeem without a usable next grant or an eligible account", () => {

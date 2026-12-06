@@ -22,6 +22,11 @@ const handlers = {
       return yield* service.capabilities(scope, input);
     }),
   ),
+  redeem_banked_reset: McpToolAccess.writesEnvironment((input) =>
+    Effect.flatMap(OrchestratorMcpService.OrchestratorMcpService, (service) =>
+      service.redeemReset(input),
+    ),
+  ),
   delegate_task: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;

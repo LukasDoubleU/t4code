@@ -1,6 +1,8 @@
 import {
   OrchestratorMcpCapabilitiesInput,
   OrchestratorMcpCapabilitiesResult,
+  OrchestratorMcpRedeemResetInput,
+  OrchestratorMcpRedeemResetResult,
   OrchestrationV2StopWorkflowInput,
   OrchestratorMcpEnvironmentLinkInput,
   OrchestratorMcpEnvironmentLinkResult,
@@ -76,7 +78,7 @@ const threadMetadataDependencies = [
 
 const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   description:
-    "List providers, models, options, and runtime modes for `delegate_task`. Short list. `search` finds others. Any catalog model works. With several accounts of a provider, start new threads and tasks on the one whose `nextAccount.recommended` is true by passing its `providerInstanceId`; without one they inherit your account.",
+    "List providers, models, options, and runtime modes for `delegate_task`. Short list. `search` finds others. Any catalog model works. With several accounts of a provider, start new threads and tasks on the one whose `nextAccount.recommended` is true by passing its `providerInstanceId`; without one they inherit your account. `resetCredits`: banked rate-limit resets.",
   parameters: OrchestratorMcpCapabilitiesInput,
   success: OrchestratorMcpCapabilitiesResult,
   failure: OrchestratorMcpFailure,
@@ -87,6 +89,19 @@ const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
+
+const RedeemBankedResetTool = Tool.make("redeem_banked_reset", {
+  description:
+    "Spend one of an account's banked rate-limit resets. Only when the user asks, and only if its `resetCredits.redeemable` is true. Works only while the account is limited, else `nothingToReset`. Cannot be undone.",
+  parameters: OrchestratorMcpRedeemResetInput,
+  success: OrchestratorMcpRedeemResetResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Redeem a banked reset")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true);
 
 const DelegateTaskTool = Tool.make("delegate_task", {
   description:
@@ -380,6 +395,7 @@ const EnvironmentUnlinkTool = Tool.make("t3_environment_unlink", {
 
 export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
+  RedeemBankedResetTool,
   DelegateTaskTool,
   TaskStatusTool,
   TaskCancelTool,

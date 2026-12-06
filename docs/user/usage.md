@@ -180,6 +180,17 @@ accounts. Delegated tasks stop as before, so the agent that started one can choo
 To keep a thread on its account, open its menu, choose **At the usage limit**, and pick **Stay on
 this account**.
 
+A Claude account can also spend its banked resets by itself: turn on **Use banked resets
+automatically** for it in **Settings → Providers**. When a turn on that account stops on its usage
+limit, T3 redeems a reset that refills the used-up window, the one expiring first, if no other
+account is ready and the wait is longer than 6 hours, or if the reset expires within 48 hours. The
+turn then resumes on the same account, and the thread names the reset it used and how many are left.
+Other turns that stop on that account's limit in the next 10 minutes resume there too, without
+spending another reset.
+Resets are only redeemed at a usage limit, never on a timer. The same switch lets agents see and
+redeem the account's resets through `orchestrator_capabilities` and `redeem_banked_reset`; with it
+off, agents only see them.
+
 When a Claude or Codex account has no overall weekly quota left, its pooled session contribution
 shows 0% left. The next refill depends on both reset times: an exhausted session must also reset,
 and a partly spent session may only regain its unused portion when the week resets. Missing or

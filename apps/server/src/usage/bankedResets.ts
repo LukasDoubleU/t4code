@@ -57,6 +57,27 @@ const expiryMs = (option: ServerProviderResetCreditOption) => {
   return Number.isFinite(at) ? at : Number.POSITIVE_INFINITY;
 };
 
+function blockingWindows(
+  limits: ServerProviderUsageLimits | undefined,
+  model: string,
+  now: number,
+): ReadonlyArray<ServerProviderUsageWindow> {
+  return (limits?.windows ?? []).filter(
+    (window) =>
+      (window.kind === "session" || window.kind === "weekly") &&
+      windowLimitsModel(window, model) &&
+      remainingPercent(window) < 1 &&
+      resetMs(window) > now,
+  );
+}
+
+/** Whether the reading shows a window that stops a turn on `model`. */
+export const blocksModel = (
+  limits: ServerProviderUsageLimits | undefined,
+  model: string,
+  now: number,
+) => blockingWindows(limits, model, now).length > 0;
+
 export interface BankedResetChoice {
   readonly option: ServerProviderResetCreditOption;
   /** `lapsing`: it expires soon. `longWait`: no other account is ready and the wait is long. */
@@ -75,13 +96,7 @@ export function chooseBankedReset(input: {
   readonly now: number;
   readonly anotherAccountReady: boolean;
 }): BankedResetChoice | null {
-  const blocking = (input.limits?.windows ?? []).filter(
-    (window) =>
-      (window.kind === "session" || window.kind === "weekly") &&
-      windowLimitsModel(window, input.model) &&
-      remainingPercent(window) < 1 &&
-      resetMs(window) > input.now,
-  );
+  const blocking = blockingWindows(input.limits, input.model, input.now);
   if (blocking.length === 0) return null;
   const [option] = (input.limits?.resetCredits?.options ?? [])
     .filter((candidate) => {
@@ -104,12 +119,19 @@ export function chooseBankedReset(input: {
   return { option, reason: "longWait", blockedUntil };
 }
 
-/** The line a thread shows when a banked reset let its turn continue on the same account. */
+const waitsForBackgroundWork = (account: string) =>
+  `The turn continues on ${account} once its running background agents and commands finish.`;
+
+/**
+ * The line a thread shows when a banked reset let its turn continue on the same account, or,
+ * with `waitsForBackgroundWork`, when the turn waits for that account's background work first.
+ */
 export function bankedResetNotice(input: {
   readonly choice: BankedResetChoice;
   readonly account: string;
   readonly left: number;
   readonly time: (at: number) => string;
+  readonly waitsForBackgroundWork?: boolean;
 }): string {
   const { choice } = input;
   const why =
@@ -122,7 +144,18 @@ export function bankedResetNotice(input: {
     input.left === 0
       ? "No banked resets left."
       : `${input.left} banked ${input.left === 1 ? "reset" : "resets"} left.`;
-  return `Redeemed a banked reset on ${input.account} (${choice.option.label}) ${why}. ${left}`;
+  const redeemed = `Redeemed a banked reset on ${input.account} (${choice.option.label}) ${why}. ${left}`;
+  return input.waitsForBackgroundWork === true
+    ? `${redeemed} ${waitsForBackgroundWork(input.account)}`
+    : redeemed;
+}
+
+/** The line a thread shows when another turn's reset already freed its account. */
+export function justResetNotice(account: string, options?: { waitsForBackgroundWork?: boolean }) {
+  const reset = `${account} was just reset with a banked reset.`;
+  return options?.waitsForBackgroundWork === true
+    ? `${reset} ${waitsForBackgroundWork(account)}`
+    : `${reset} The turn continues there.`;
 }
 
 /** An account's banked resets as agents see them; none when it has none to redeem. */

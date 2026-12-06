@@ -44,7 +44,13 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { bankedResetNotice, chooseBankedReset, usesBankedResets } from "../usage/bankedResets.ts";
+import {
+  bankedResetNotice,
+  blocksModel,
+  chooseBankedReset,
+  justResetNotice,
+  usesBankedResets,
+} from "../usage/bankedResets.ts";
 import { type AccountMove, planAccountMove } from "../usage/nextAccountInstances.ts";
 import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
 import {
@@ -62,6 +68,8 @@ type MessageDispatch = Extract<OrchestrationV2ServerCommand, { readonly type: "m
 const DAY = 24 * 60 * 60_000;
 /** How long planning a move waits for another account's fresh usage reading. */
 export const USAGE_READ_WAIT = Duration.seconds(10);
+/** For this long after this server redeemed a reset, the account's other used-up turns follow. */
+const RECENT_RESET_MS = 10 * 60_000;
 const NOTICE_KEY = "account";
 const RESET_NOTICE_KEY = "reset";
 const FALLBACK_NOTICE_KEY = "fallback";
@@ -111,6 +119,15 @@ export interface AccountPlan {
   readonly waitingNotice: string;
 }
 
+/** A turn that continues on its own account, freed by a banked reset. */
+export interface ResetContinuation {
+  /** `redeemed`: this failure spent the reset. `justReset`: an earlier one did, moments ago. */
+  readonly kind: "redeemed" | "justReset";
+  readonly notice: string;
+  /** For a continuation refused because it would end the account's background work. */
+  readonly waitingNotice: string;
+}
+
 export interface AccountFailoverPolicyShape {
   readonly plan: (input: {
     readonly projectId: ProjectId;
@@ -120,13 +137,15 @@ export interface AccountFailoverPolicyShape {
     readonly busyInstances: ReadonlySet<ProviderInstanceId>;
   }) => Effect.Effect<AccountPlan | null>;
   /**
-   * After a usage-limit failure, redeems a banked reset of the turn's account when its settings
-   * allow it and the reset rules call for one. Returns the thread's notice, or null.
+   * After a usage-limit failure, whether the turn continues on its own account: this server
+   * redeemed a reset there moments ago and the account has room again, or, with `redeem`, a
+   * banked reset is spent now because its settings allow it and the reset rules call for one.
    */
   readonly redeemReset: (input: {
     readonly selection: ModelSelection;
     readonly move: AccountMove | null;
-  }) => Effect.Effect<string | null>;
+    readonly redeem: boolean;
+  }) => Effect.Effect<ResetContinuation | null>;
 }
 
 /**
@@ -173,6 +192,9 @@ export const layerPolicy = Layer.effect(
       return usageLimits === undefined ? [] : [[instanceId, usageLimits] as const];
     });
 
+    // In memory only: after a restart, used-up turns plan as they did before.
+    const recentResets = new Map<ProviderInstanceId, number>();
+
     const redeemReset: AccountFailoverPolicyShape["redeemReset"] = Effect.fn(
       "AccountFailoverPolicy.redeemReset",
     )(
@@ -187,6 +209,21 @@ export const layerPolicy = Layer.effect(
         const [fresh] = yield* readUsage(instanceId);
         const limits = fresh?.[1] ?? (yield* instance.snapshot.getSnapshot).usageLimits;
         const now = yield* Clock.currentTimeMillis;
+        const account = instance.displayName ?? instanceId;
+        // The time limit keeps a wrong reading from looping a turn between continue and fail.
+        const resetAt = recentResets.get(instanceId);
+        if (
+          resetAt !== undefined &&
+          now - resetAt <= RECENT_RESET_MS &&
+          !blocksModel(limits, input.selection.model, now)
+        ) {
+          return {
+            kind: "justReset",
+            notice: justResetNotice(account),
+            waitingNotice: justResetNotice(account, { waitsForBackgroundWork: true }),
+          } satisfies ResetContinuation;
+        }
+        if (!input.redeem) return null;
         const choice = chooseBankedReset({
           limits,
           model: input.selection.model,
@@ -199,14 +236,20 @@ export const layerPolicy = Layer.effect(
           yield* Effect.logInfo("a banked reset was not redeemed", { instanceId, outcome });
           return null;
         }
+        recentResets.set(instanceId, yield* Clock.currentTimeMillis);
         const after = (yield* instance.snapshot.getSnapshot).usageLimits?.resetCredits;
-        return bankedResetNotice({
+        const notice = {
           choice,
-          account: instance.displayName ?? instanceId,
+          account,
           left:
             after?.availableCount ?? Math.max(0, (limits?.resetCredits?.availableCount ?? 1) - 1),
-          time: (at) => formatResetTime(at, now),
-        });
+          time: (at: number) => formatResetTime(at, now),
+        };
+        return {
+          kind: "redeemed",
+          notice: bankedResetNotice(notice),
+          waitingNotice: bankedResetNotice({ ...notice, waitsForBackgroundWork: true }),
+        } satisfies ResetContinuation;
       },
       (effect, input) =>
         effect.pipe(
@@ -627,27 +670,28 @@ const make = Effect.gen(function* () {
         usedUpUntil: Number.isFinite(resetAt) ? resetAt : null,
         busyInstances: yield* sessions.busyInstances,
       });
+      // A refused attempt's command id stays refused, so each retry needs its own.
+      const attempt = queuedRunId === undefined ? run.id : `${run.id}:${queuedRunId}`;
       // Only the failure itself redeems: a wake behind it would spend a second reset on it.
-      const resetNotice =
-        failedRunId === undefined
-          ? null
-          : yield* policy.redeemReset({
-              selection: run.modelSelection,
-              move: plan?.move ?? null,
-            });
-      if (resetNotice !== null) {
-        yield* continueTurn({
+      const reset = yield* policy.redeemReset({
+        selection: run.modelSelection,
+        move: plan?.move ?? null,
+        redeem: failedRunId !== undefined,
+      });
+      if (reset !== null) {
+        const continued = yield* continueTurn({
           threadId: event.threadId,
           run,
           runs: projection.runs,
-          attempt: run.id,
+          attempt,
           instanceId: run.modelSelection.instanceId,
         });
         yield* orchestrator.recordRunNotice({
           threadId: event.threadId,
           runId: run.id,
-          key: RESET_NOTICE_KEY,
-          message: resetNotice,
+          // A wake's "just reset" keeps the notice of the reset this failure redeemed.
+          key: reset.kind === "redeemed" ? RESET_NOTICE_KEY : NOTICE_KEY,
+          message: continued ? reset.notice : reset.waitingNotice,
         });
         return;
       }
@@ -659,8 +703,6 @@ const make = Effect.gen(function* () {
         });
         return;
       }
-      // A refused attempt's command id stays refused, so each retry needs its own.
-      const attempt = queuedRunId === undefined ? run.id : `${run.id}:${queuedRunId}`;
       let notice = plan.notice;
       if (plan.move.type === "move") {
         const moved = yield* continueTurn({

@@ -185,6 +185,8 @@ automatically** for it in **Settings → Providers**. When a turn on that accoun
 limit, T3 redeems a reset that refills the used-up window, the one expiring first, if no other
 account is ready and the wait is longer than 6 hours, or if the reset expires within 48 hours. The
 turn then resumes on the same account, and the thread names the reset it used and how many are left.
+Other turns that stop on that account's limit in the next 10 minutes resume there too, without
+spending another reset.
 Resets are only redeemed at a usage limit, never on a timer. The same switch lets agents see and
 redeem the account's resets through `orchestrator_capabilities` and `redeem_banked_reset`; with it
 off, agents only see them.

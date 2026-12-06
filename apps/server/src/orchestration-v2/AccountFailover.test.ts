@@ -1183,3 +1183,156 @@ it.layer(layerRuntime(10, false, undefined, bankedAccount(300, keptRedemptions))
     );
   },
 );
+
+const sharedRedemptions: Array<string | undefined> = [];
+it.layer(layerRuntime(10, false, undefined, bankedAccount(24, sharedRedemptions)))(
+  "two threads that hit the same account's usage limit",
+  (it) => {
+    it.effect("the second follows the first onto the reset account, and neither loops", () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const reactor = yield* AccountFailover.AccountFailoverReactor;
+        const startThread = Effect.fn("AccountFailoverTest.startThread")(function* (name: string) {
+          const threadId = yield* createThread(name);
+          yield* sendMessage(threadId, "Start work.", "defer_start");
+          const [source] = (yield* orchestrator.getThreadProjection(threadId)).runs as [
+            OrchestrationV2Run,
+          ];
+          return { threadId, source };
+        });
+        const continuationOf = Effect.fn("AccountFailoverTest.continuationOf")(function* (thread: {
+          readonly threadId: ThreadId;
+          readonly source: OrchestrationV2Run;
+        }) {
+          return (yield* orchestrator.getThreadProjection(thread.threadId)).runs.find(
+            (run) => run.id !== thread.source.id,
+          );
+        });
+        const first = yield* startThread("shared-reset-a");
+        const second = yield* startThread("shared-reset-b");
+
+        yield* reactor.handle(yield* failOnUsageLimit(first.source));
+        yield* reactor.handle(yield* failOnUsageLimit(second.source));
+
+        assert.deepStrictEqual(sharedRedemptions, ["weekly_credit"]);
+        const secondContinuation = (yield* continuationOf(second))!;
+        assert.equal(secondContinuation.providerInstanceId, modelSelection.instanceId);
+        assert.equal(secondContinuation.manualContinuationOfRunId, second.source.id);
+        assert.deepStrictEqual(yield* notices(second.threadId), [
+          {
+            runId: second.source.id,
+            message: "c2 was just reset with a banked reset. The turn continues there.",
+          },
+        ]);
+
+        // Both continuations fail again: no second reset, no further continuation or move.
+        yield* reactor.handle(yield* failOnUsageLimit((yield* continuationOf(first))!));
+        yield* reactor.handle(yield* failOnUsageLimit(secondContinuation));
+        assert.deepStrictEqual(sharedRedemptions, ["weekly_credit"]);
+        assert.lengthOf((yield* orchestrator.getThreadProjection(first.threadId)).runs, 2);
+        assert.lengthOf((yield* orchestrator.getThreadProjection(second.threadId)).runs, 2);
+
+        // Past the time limit, a turn on the freed account plans as before and moves.
+        yield* TestClock.adjust("11 minutes");
+        const third = yield* startThread("shared-reset-c");
+        yield* reactor.handle(yield* failOnUsageLimit(third.source));
+        assert.equal((yield* continuationOf(third))?.providerInstanceId, alternateInstanceId);
+        assert.deepStrictEqual(sharedRedemptions, ["weekly_credit"]);
+      }),
+    );
+  },
+);
+
+const waitingRedemptions: Array<string | undefined> = [];
+it.layer(layerRuntime(10, false, undefined, bankedAccount(24, waitingRedemptions)))(
+  "a turn whose reset is redeemed while its account runs background work",
+  (it) => {
+    it.effect("says it waits, then continues on its account when the work's wake comes", () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const backgroundWork = yield* Ref.make(true);
+        const reactor = yield* AccountFailover.AccountFailoverReactor.pipe(
+          Effect.provide(
+            Layer.fresh(AccountFailover.layerReactor).pipe(
+              Layer.provide(
+                Layer.succeed(Orchestrator.OrchestratorV2, {
+                  ...orchestrator,
+                  dispatch: (command) =>
+                    Effect.flatMap(Ref.get(backgroundWork), (running) =>
+                      running &&
+                      command.type === "message.dispatch" &&
+                      command.manualContinuationOfRunId !== undefined
+                        ? Effect.fail(
+                            new Orchestrator.OrchestratorDispatchError({
+                              commandId: command.commandId,
+                              commandType: command.type,
+                              cause: Orchestrator.SWITCH_ENDS_BACKGROUND_WORK,
+                            }),
+                          )
+                        : orchestrator.dispatch(command),
+                    ),
+                }),
+              ),
+            ),
+          ),
+        );
+        const threadId = yield* createThread("reset-background-work");
+        yield* sendMessage(threadId, "Start work.", "defer_start");
+        const [source] = (yield* orchestrator.getThreadProjection(threadId)).runs as [
+          OrchestrationV2Run,
+        ];
+        const redeemed = `Redeemed a banked reset on c2 (Weekly reset) before it expires at ${AccountFailover.formatResetTime(24 * HOUR, 0)}. 1 banked reset left.`;
+
+        yield* reactor.handle(yield* failOnUsageLimit(source));
+
+        assert.deepStrictEqual(waitingRedemptions, ["weekly_credit"]);
+        assert.lengthOf((yield* orchestrator.getThreadProjection(threadId)).runs, 1);
+        assert.deepStrictEqual(yield* notices(threadId), [
+          {
+            runId: source.id,
+            message: `${redeemed} The turn continues on c2 once its running background agents and commands finish.`,
+          },
+        ]);
+
+        // The work ends and its wake retries, as for a refused move: the turn stays on c2.
+        yield* TestClock.adjust("1 minute");
+        yield* Ref.set(backgroundWork, false);
+        const wake = yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make(`${threadId}:wake`),
+          threadId,
+          messageId: MessageId.make(`${threadId}:wake`),
+          text: "Background task completed.",
+          notification: {
+            source: { kind: "background_task" },
+            outcome: "completed",
+            summary: "Subagent finished",
+          },
+          attachments: [],
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "agent",
+          creationSource: "provider",
+        });
+        const queued = wake.storedEvents.find((stored) => stored.event.type === "run.created")!;
+        yield* reactor.handle(queued.event);
+
+        assert.deepStrictEqual(waitingRedemptions, ["weekly_credit"]);
+        const continuation = (yield* orchestrator.getThreadProjection(threadId)).runs.find(
+          (run) => run.status !== "queued" && run.id !== source.id,
+        )!;
+        assert.equal(continuation.providerInstanceId, modelSelection.instanceId);
+        assert.equal(continuation.manualContinuationOfRunId, source.id);
+        assert.sameDeepMembers(yield* notices(threadId), [
+          {
+            runId: source.id,
+            message: `${redeemed} The turn continues on c2 once its running background agents and commands finish.`,
+          },
+          {
+            runId: source.id,
+            message: "c2 was just reset with a banked reset. The turn continues there.",
+          },
+        ]);
+      }),
+    );
+  },
+);

@@ -11,6 +11,7 @@ import {
   type ProviderInstanceId,
   resolveProjectProviderInstanceEnabled,
   type RunId,
+  type ServerProvider,
   type ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -19,7 +20,9 @@ import {
 } from "@t3tools/shared/orchestrationV2ThreadError";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
@@ -37,6 +40,7 @@ import {
 } from "../fallback/fallbackChain.ts";
 import * as ProviderFallback from "../fallback/ProviderFallback.ts";
 import { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -55,6 +59,8 @@ import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 type MessageDispatch = Extract<OrchestrationV2ServerCommand, { readonly type: "message.dispatch" }>;
 
 const DAY = 24 * 60 * 60_000;
+/** How long planning a move waits for another account's fresh usage reading. */
+export const USAGE_READ_WAIT = Duration.seconds(10);
 const NOTICE_KEY = "account";
 const FALLBACK_NOTICE_KEY = "fallback";
 
@@ -126,27 +132,72 @@ export const layerPolicy = Layer.effect(
   AccountFailoverPolicy,
   Effect.gen(function* () {
     const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+    const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const usageLimitSources = yield* Effect.serviceOption(UsageLimitSources.UsageLimitSources);
     const environment = yield* ServerEnvironment.ServerEnvironmentIdentity;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const layerScope = yield* Effect.scope;
+
+    // The periodic check runs only while a client is connected, so with none an idle account's
+    // reading goes stale. A probe that outlives the wait still finishes, for the next plan.
+    const readUsage = Effect.fn("AccountFailoverPolicy.readUsage")(function* (
+      instanceId: ProviderInstanceId,
+    ) {
+      const instance = yield* instances.getInstance(instanceId);
+      const refreshUsage = instance?.snapshot.refreshUsage;
+      if (instance === undefined || refreshUsage === undefined) return [];
+      const probe = yield* refreshUsage.pipe(
+        Effect.andThen(instance.snapshot.getSnapshot),
+        Effect.forkIn(layerScope),
+      );
+      const read = yield* Fiber.join(probe).pipe(
+        Effect.timeoutOption(USAGE_READ_WAIT),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("reading an account's usage before a move failed", {
+            instanceId,
+            cause,
+          }).pipe(Effect.as(Option.none<ServerProvider>())),
+        ),
+      );
+      const usageLimits = Option.getOrUndefined(read)?.usageLimits;
+      return usageLimits === undefined ? [] : [[instanceId, usageLimits] as const];
+    });
+
     return {
       plan: Effect.fn("AccountFailoverPolicy.plan")(function* (input) {
-        const providers = yield* providerRegistry.getProviders;
         const settings = yield* serverSettings.getSettings.pipe(Effect.orDie);
-        const now = yield* Clock.currentTimeMillis;
-        const move = planAccountMove({
-          environmentId: yield* environment.getEnvironmentId,
-          providers,
-          usageLimitSources: Option.isSome(usageLimitSources)
-            ? yield* usageLimitSources.value.current
-            : [],
-          now,
-          selection: input.selection,
-          usable: (instanceId) =>
-            resolveProjectProviderInstanceEnabled(settings, input.projectId, instanceId),
-          ...(input.usedUpUntil === undefined ? {} : { usedUpUntil: input.usedUpUntil }),
-          busyInstances: input.busyInstances,
-        });
+        const environmentId = yield* environment.getEnvironmentId;
+        const sources = Option.isSome(usageLimitSources)
+          ? yield* usageLimitSources.value.current
+          : [];
+        const planFrom = (providers: ReadonlyArray<ServerProvider>, now: number) =>
+          planAccountMove({
+            environmentId,
+            providers,
+            usageLimitSources: sources,
+            now,
+            selection: input.selection,
+            usable: (instanceId) =>
+              resolveProjectProviderInstanceEnabled(settings, input.projectId, instanceId),
+            ...(input.usedUpUntil === undefined ? {} : { usedUpUntil: input.usedUpUntil }),
+            busyInstances: input.busyInstances,
+          });
+        let providers = yield* providerRegistry.getProviders;
+        let now = yield* Clock.currentTimeMillis;
+        let move = planFrom(providers, now);
+        if (move?.type === "stay" && move.unread.length > 0) {
+          const fresh = new Map(
+            (yield* Effect.forEach(move.unread, readUsage, { concurrency: "unbounded" })).flat(),
+          );
+          if (fresh.size > 0) {
+            providers = providers.map((provider) => {
+              const usageLimits = fresh.get(provider.instanceId);
+              return usageLimits === undefined ? provider : { ...provider, usageLimits };
+            });
+            now = yield* Clock.currentTimeMillis;
+            move = planFrom(providers, now);
+          }
+        }
         if (move === null) return null;
         const label = (instanceId: ProviderInstanceId) =>
           providers.find((provider) => provider.instanceId === instanceId)?.displayName ??

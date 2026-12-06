@@ -111,6 +111,8 @@ export type AccountMove =
       readonly type: "stay";
       readonly from: ProviderInstanceId;
       readonly freesUp: { readonly instanceId: ProviderInstanceId; readonly at: number } | null;
+      /** Other accounts whose reading is stale or incomplete: a fresh one may let the turn move. */
+      readonly unread: ReadonlyArray<ProviderInstanceId>;
     };
 
 /**
@@ -188,5 +190,8 @@ export function planAccountMove(
     (first, next) => (first === null || next.at < first.at ? next : first),
     null,
   );
-  return { type: "stay", from, freesUp };
+  const unread = ranked.flatMap(({ instanceId, rank }) =>
+    rank.candidate.status.kind === "unknown" ? [instanceId] : [],
+  );
+  return { type: "stay", from, freesUp, unread };
 }

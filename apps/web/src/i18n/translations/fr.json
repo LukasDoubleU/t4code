@@ -16782,7 +16782,7 @@
   ],
   "d8eca5a03471fa48": "Copying…",
   "a78b1a511ec3382c": "Replace keybindings",
-  "9331d35438cdca7a": ["Replace with ", ["label"], "''s"],
+  "a09bd7c2c1067b20": ["Replace with ", ["label"], "'s"],
   "36a6eaa86400a0d4": "Copy from a linked machine",
   "9cca30c9360c8c30": "Copy keybindings from a linked machine",
   "7815de2620073c71": "This machine's custom keybindings are replaced by the other machine's. This is a one-time copy: later changes there are not synced.",

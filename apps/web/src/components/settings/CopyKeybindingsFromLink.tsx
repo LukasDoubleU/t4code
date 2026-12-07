@@ -255,7 +255,7 @@ export function CopyKeybindingsFromLink({
                 ? gt`Copying…`
                 : preview === null
                   ? gt`Replace keybindings`
-                  : gt`Replace with ${{ label: preview.label }}''s`}
+                  : gt`Replace with ${{ label: preview.label }}'s`}
             </Button>
           </DialogFooter>
         </DialogPopup>

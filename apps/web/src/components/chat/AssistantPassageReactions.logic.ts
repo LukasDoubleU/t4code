@@ -71,9 +71,7 @@ export function passageReactionChips(
         ...reaction,
         key: `${reaction.passage.start}:${reaction.passage.end}`,
         excerpt,
-        removeLabel: resolve(
-          msg("Remove {emoji} on “{excerpt}”", { emoji: reaction.emoji, excerpt }),
-        ),
+        removeLabel: resolve(msg`Remove ${{ emoji: reaction.emoji }} on “${{ excerpt }}”`),
       };
     });
 }

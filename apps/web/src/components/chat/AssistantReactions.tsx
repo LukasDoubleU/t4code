@@ -81,9 +81,7 @@ export function useReplyReactions(environmentId: EnvironmentId | null) {
       },
     });
     reportFailure(
-      reacted
-        ? gt("Could not react {emoji}", { emoji })
-        : gt("Could not remove {emoji}", { emoji }),
+      reacted ? gt`Could not react ${{ emoji }}` : gt`Could not remove ${{ emoji }}`,
       result,
     );
   };
@@ -100,7 +98,7 @@ export function useReplyReactions(environmentId: EnvironmentId | null) {
     )?.projection;
     if (thread === undefined) return;
     reportFailure(
-      gt("Could not react 👍"),
+      gt`Could not react 👍`,
       await setReaction({
         environmentId,
         input: {
@@ -115,7 +113,7 @@ export function useReplyReactions(environmentId: EnvironmentId | null) {
     );
     const text = messageText(thread.turnItems);
     reportFailure(
-      gt("Could not send Go ahead"),
+      gt`Could not send Go ahead`,
       await startTurn({
         environmentId,
         input: {
@@ -260,7 +258,7 @@ function ReactionChips(props: {
             size="micro"
             variant="outline"
             disabled={!removable}
-            aria-label={gt("Remove {emoji}", { emoji })}
+            aria-label={gt`Remove ${{ emoji }}`}
             onClick={() => {
               if (reply !== null) void react(reply, emoji, false);
             }}
@@ -270,7 +268,7 @@ function ReactionChips(props: {
         {emoji}
       </TooltipTrigger>
       <TooltipPopup side="top">
-        {removable ? gt("Remove {emoji}", { emoji }) : gt("You reacted {emoji}", { emoji })}
+        {removable ? gt`Remove ${{ emoji }}` : gt`You reacted ${{ emoji }}`}
       </TooltipPopup>
     </Tooltip>
   ));

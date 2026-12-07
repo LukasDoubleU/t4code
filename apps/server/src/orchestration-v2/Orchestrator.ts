@@ -17733,7 +17733,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           messageIds: queued.map((run) => run.userMessageId),
           messageRoles: ["user"],
         });
-        const projection = { thread, runs, messages };
+        // A run queued for an account a failover left behind follows the thread's account.
+        const { turnItems } = yield* loadProjectionForCommand(command, ["turnItems"], {
+          turnItemTypes: ["error"],
+        });
+        const projection = { thread, runs, messages, turnItems };
         const selectedRunId = command.type === "queued-run.start" ? command.runId : undefined;
         const selectedRun = queued.find((run) => run.id === selectedRunId);
         if (selectedRunId !== undefined) {

@@ -107,11 +107,8 @@ export function ProviderFallbackSettings() {
     if (chain.some((other, at) => at !== index && entryKey(other) === entryKey(next))) {
       toastManager.add({
         type: "warning",
-        title: gt("Already in the chain"),
-        description: gt("{model} on this provider is entry {entry}.", {
-          model: next.model,
-          entry: chain.findIndex((other) => entryKey(other) === entryKey(next)) + 1,
-        }),
+        title: gt`Already in the chain`,
+        description: gt`${{ model: next.model }} on this provider is entry ${{ entry: chain.findIndex((other) => entryKey(other) === entryKey(next)) + 1 }}.`,
       });
       return;
     }
@@ -130,7 +127,7 @@ export function ProviderFallbackSettings() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not re-enable the entry"),
+          title: gt`Could not re-enable the entry`,
           description: String(squashAtomCommandFailure(result)),
         }),
       );
@@ -161,19 +158,13 @@ export function ProviderFallbackSettings() {
       <SettingsRow
         serverScoped
         settingKeys={["providerFallbackChain"]}
-        title={gt("Fallback chain")}
+        title={gt`Fallback chain`}
         description={
           mixed
-            ? gt(
-                "The selected environments have different chains; a change here sets one chain on all of them.",
-              )
+            ? gt`The selected environments have different chains; a change here sets one chain on all of them.`
             : isProjectScope
-              ? gt(
-                  "This project follows the environment's chain until you change it here. An empty chain turns fallback off for the project.",
-                )
-              : gt(
-                  "When a provider's usage limit, credit or budget runs out, the thread continues on the next ready entry. Earlier entries take over again once they reset.",
-                )
+              ? gt`This project follows the environment's chain until you change it here. An empty chain turns fallback off for the project.`
+              : gt`When a provider's usage limit, credit or budget runs out, the thread continues on the next ready entry. Earlier entries take over again once they reset.`
         }
         control={
           isProjectScope && source === "environment" && chain.length > 0 ? (
@@ -185,17 +176,13 @@ export function ProviderFallbackSettings() {
       />
       {chain.length === 0 ? (
         <SettingsRow
-          title={gt("No entries")}
-          description={gt(
-            "Fallback is off. Add an entry for each provider instance and model, in the order to try them.",
-          )}
+          title={gt`No entries`}
+          description={gt`Fallback is off. Add an entry for each provider instance and model, in the order to try them.`}
         />
       ) : null}
       <SettingsRow
-        title={gt("Spending limits")}
-        description={gt(
-          "The limit on the API key itself, such as OpenRouter's, is the real safety net. OpenRouter keys without a limit are refused.",
-        )}
+        title={gt`Spending limits`}
+        description={gt`The limit on the API key itself, such as OpenRouter's, is the real safety net. OpenRouter keys without a limit are refused.`}
       />
       {chain.map((entry, index) => (
         <FallbackEntryRow
@@ -292,7 +279,7 @@ function FallbackEntryRow({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt("Move up")}
+              aria-label={gt`Move up`}
               disabled={index === 0}
               onClick={() => onMove(-1)}
             >
@@ -301,18 +288,13 @@ function FallbackEntryRow({
             <Button
               size="icon-xs"
               variant="ghost"
-              aria-label={gt("Move down")}
+              aria-label={gt`Move down`}
               disabled={index === count - 1}
               onClick={() => onMove(1)}
             >
               <ArrowDownIcon />
             </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={gt("Remove entry")}
-              onClick={onRemove}
-            >
+            <Button size="icon-xs" variant="ghost" aria-label={gt`Remove entry`} onClick={onRemove}>
               <Trash2Icon />
             </Button>
           </div>
@@ -342,8 +324,8 @@ function FallbackEntryRow({
           disabled={!editable}
           value={entry.budget === undefined ? "" : String(entry.budget.monthlyUsd)}
           onCommit={(text) => setBudgetField("monthlyUsd", text)}
-          placeholder={gt("Monthly USD")}
-          aria-label={gt("Monthly budget for entry {entry}", { entry: index + 1 })}
+          placeholder={gt`Monthly USD`}
+          aria-label={gt`Monthly budget for entry ${{ entry: index + 1 }}`}
         />
         <DraftInput
           size="sm"
@@ -352,8 +334,8 @@ function FallbackEntryRow({
           disabled={!editable}
           value={entry.budget === undefined ? "" : String(entry.budget.perRunUsd)}
           onCommit={(text) => setBudgetField("perRunUsd", text)}
-          placeholder={gt("Per run USD")}
-          aria-label={gt("Per-run budget for entry {entry}", { entry: index + 1 })}
+          placeholder={gt`Per run USD`}
+          aria-label={gt`Per-run budget for entry ${{ entry: index + 1 }}`}
         />
         <DraftInput
           size="sm"
@@ -361,8 +343,8 @@ function FallbackEntryRow({
           disabled={!editable || entry.budget === undefined}
           value={entry.budget?.group ?? ""}
           onCommit={(text) => setBudgetField("group", text)}
-          placeholder={gt("Budget group")}
-          aria-label={gt("Budget group for entry {entry}", { entry: index + 1 })}
+          placeholder={gt`Budget group`}
+          aria-label={gt`Budget group for entry ${{ entry: index + 1 }}`}
         />
         {entry.budget === undefined ? null : (
           <span className="text-xs text-muted-foreground">

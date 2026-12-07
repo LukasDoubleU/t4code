@@ -787,9 +787,11 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 variantAction="settle"
                 settlementSupported
                 snoozeSupported
-                pinningSupported
                 multiplePullRequestsSupported={multiplePullRequestsSupported}
                 isPinned={sample.pinned}
+                topicCount={0}
+                topicsOpen={false}
+                onToggleTopics={noop}
                 dropVerb={null}
                 dragOverPinned={false}
                 sweepAction={null}
@@ -799,6 +801,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 isRouteThread={false}
                 readOpensPullRequestsInRightPanel={() => false}
                 jumpLabel={null}
+                showsMachine={false}
                 environmentLabel={
                   showsEnvironments && sample.remote
                     ? gt({ context: "sample computer name" })`Studio Mac`
@@ -827,8 +830,8 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
                 onUnsettle={noop}
                 onSnooze={noop}
                 onUnsnooze={noop}
-                onUnpin={noop}
                 onAcknowledgeWoke={noop}
+                onDismissAttention={noop}
               />
             ))}
           </ul>

@@ -364,7 +364,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     setAccountFailover: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:set-account-failover",
-      execute: setThreadAccountFailover,
+      execute: withShellReceipt(setThreadAccountFailover),
       scheduler,
       concurrency,
     }),

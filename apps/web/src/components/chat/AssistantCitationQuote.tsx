@@ -63,7 +63,7 @@ export function AssistantCitationQuote({ citation }: { citation: AssistantCitati
     <span className="my-1.5 block" data-markdown-copy={serializeAssistantCitation(citation)}>
       <Link
         {...sourceLink}
-        title={gt("Go to source")}
+        title={gt`Go to source`}
         className="chat-markdown-citation block rounded-sm border-l-2 border-border pl-3 text-muted-foreground no-underline hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground"
       >
         <span
@@ -85,7 +85,7 @@ export function AssistantCitationQuote({ citation }: { citation: AssistantCitati
           onClick={() => setExpanded((value) => !value)}
           className="ml-1"
         >
-          {expanded ? gt("Show less") : gt("Show full quote")}
+          {expanded ? gt`Show less` : gt`Show full quote`}
         </Button>
       ) : null}
       {citation.comment ? (

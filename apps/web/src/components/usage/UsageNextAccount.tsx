@@ -30,9 +30,9 @@ function modelChoiceLabel(
   scopes: readonly WeeklyModelScope[],
   gt: ReturnType<typeof useGT>,
 ): string {
-  if (choice === "other") return gt("For other models");
+  if (choice === "other") return gt`For other models`;
   const scope = scopes.find((candidate) => `scope:${candidate.key}` === choice);
-  return scope ? gt("For {scope}", { scope: scope.label }) : gt("For any model");
+  return scope ? gt`For ${{ scope: scope.label }}` : gt`For any model`;
 }
 
 function CandidateRow({
@@ -122,7 +122,7 @@ function NextAccountGroup({
       ) : null}
       <div
         role="group"
-        aria-label={gt("Use next for {label}", { label })}
+        aria-label={gt`Use next for ${{ label }}`}
         className="flex flex-col gap-1 rounded-lg border border-border/60 p-3"
       >
         {pick ? (
@@ -151,7 +151,7 @@ function NextAccountGroup({
                   is next. <Var>{describe(soonest)}</Var>
                 </T>
               ) : (
-                gt("Refresh Limits for a new reading.")
+                gt`Refresh Limits for a new reading.`
               )}
             </p>
           </>
@@ -159,9 +159,7 @@ function NextAccountGroup({
       </div>
       {rest.length > 0 ? (
         <ol
-          aria-label={
-            pick ? gt("More {label} accounts", { label }) : gt("{label} accounts", { label })
-          }
+          aria-label={pick ? gt`More ${{ label }} accounts` : gt`${{ label }} accounts`}
           className="flex flex-col divide-y divide-border/60 rounded-lg border border-border/60"
         >
           {rest.map((candidate) => (
@@ -223,7 +221,7 @@ export function UsageNextAccount({
     if (account.environments.length > 0) {
       return account.environments.map((entry) => entry.label).join(", ");
     }
-    return account.sourceLabel ? gt("Via {source}", { source: account.sourceLabel }) : null;
+    return account.sourceLabel ? gt`Via ${{ source: account.sourceLabel }}` : null;
   };
 
   return (
@@ -241,7 +239,7 @@ export function UsageNextAccount({
               id={startNewThreadsId}
               size="sm"
               checked={preferences.startNewThreads !== false}
-              aria-label={gt("Start new threads on the recommended account")}
+              aria-label={gt`Start new threads on the recommended account`}
               onCheckedChange={(checked) => update({ startNewThreads: checked })}
             />
             <T>Start new threads on the recommended account</T>
@@ -256,19 +254,19 @@ export function UsageNextAccount({
             }}
           >
             <SelectTrigger
-              aria-label={gt("Session room needed")}
+              aria-label={gt`Session room needed`}
               size="compact"
               variant="ghost"
               className="w-auto min-w-0"
             >
               <SelectValue>
-                {gt("Needs {percent}% session", { percent: preferences.minSessionPercent })}
+                {gt`Needs ${{ percent: preferences.minSessionPercent }}% session`}
               </SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {SESSION_ROOM_OPTIONS.map((percent) => (
                 <SelectItem key={percent} value={String(percent)}>
-                  {gt("Needs {percent}% session", { percent })}
+                  {gt`Needs ${{ percent }}% session`}
                 </SelectItem>
               ))}
             </SelectPopup>
@@ -281,7 +279,7 @@ export function UsageNextAccount({
               }}
             >
               <SelectTrigger
-                aria-label={gt("Model to rank for")}
+                aria-label={gt`Model to rank for`}
                 size="compact"
                 variant="ghost"
                 className="w-auto min-w-0"

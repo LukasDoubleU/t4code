@@ -164,6 +164,6 @@ export function replyReferenceLabel(
 ): string {
   const time = formatDayAwareTimestamp(reference.repliedAt, timestampFormat, nowMs);
   return reference.excerpt
-    ? resolve(msg("Replying to {time} · {excerpt}", { time, excerpt: reference.excerpt }))
-    : resolve(msg("Replying to {time}", { time }));
+    ? resolve(msg`Replying to ${{ time }} · ${{ excerpt: reference.excerpt }}`)
+    : resolve(msg`Replying to ${{ time }}`);
 }

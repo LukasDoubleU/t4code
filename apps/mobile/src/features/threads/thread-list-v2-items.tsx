@@ -1118,21 +1118,21 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         input: { threadId: thread.id, icon },
       }).then((result) => {
         if (result._tag === "Success") return;
-        Dialog.alert(gt("Could not change icon"), gt("The thread's icon could not be changed."));
+        Dialog.alert(gt`Could not change icon`, gt`The thread's icon could not be changed.`);
       });
     },
     [gt, setIcon, thread.environmentId, thread.id],
   );
   const handleChangeIcon = useCallback(() => {
     Dialog.prompt({
-      title: gt("Change icon"),
-      message: gt("Type or paste an emoji."),
+      title: gt`Change icon`,
+      message: gt`Type or paste an emoji.`,
       initialValue: thread.icon?.kind === "emoji" ? thread.icon.emoji : "",
-      confirmText: gt("Save"),
+      confirmText: gt`Save`,
       onConfirm: (value) => {
         const emoji = emojiIconInput(value);
         if (emoji === null) {
-          Dialog.alert(gt("Could not change icon"), gt("Type or paste an emoji."));
+          Dialog.alert(gt`Could not change icon`, gt`Type or paste an emoji.`);
           return;
         }
         setThreadIcon({ kind: "emoji", emoji });
@@ -1329,10 +1329,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       },
       ...(props.iconsSupported === true
         ? [
-            { id: "change-icon", title: gt("Change icon…"), image: "face.smiling" },
+            { id: "change-icon", title: gt`Change icon…`, image: "face.smiling" },
             ...(thread.icon == null
               ? []
-              : [{ id: "use-project-icon", title: gt("Use project icon"), image: "folder" }]),
+              : [{ id: "use-project-icon", title: gt`Use project icon`, image: "folder" }]),
           ]
         : []),
       ...buildThreadTitleRegenerationMenuItems(

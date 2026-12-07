@@ -70,6 +70,8 @@ type CodexTextGenerationSnapshot = Pick<ServerProvider, "models" | "version" | "
 // Codex's own snake_case feature names; Codex special-cases an ephemeral "thread_title".
 const CODEX_THREAD_SOURCE = {
   generateThreadTitle: "thread_title",
+  // A catch-up brief is as throwaway as a title, so it shares the ephemeral source.
+  generateThreadCatchUp: "thread_title",
   generateCommitMessage: "commit_message",
   generatePrContent: "pr_content",
   generateBranchName: "branch_name",

@@ -32,7 +32,7 @@ export function ProjectGitHubTokenSettings({
 }) {
   const gt = useGT();
   return (
-    <SettingsSection title={gt("GitHub")}>
+    <SettingsSection title={gt`GitHub`}>
       {members.map((member) => (
         <ProjectGitHubTokenRow
           key={`${member.environmentId}:${member.id}`}
@@ -104,37 +104,24 @@ function ProjectGitHubTokenRow({
   const status =
     identity.data === null
       ? identity.error === null
-        ? gt("Checking which GitHub account this project uses…")
-        : gt("Could not check the GitHub account: {error}", { error: identity.error })
+        ? gt`Checking which GitHub account this project uses…`
+        : gt`Could not check the GitHub account: ${{ error: identity.error }}`
       : login !== null
         ? identity.data.source === "project"
-          ? gt("Acts as {login} on {host} with this project's own token.", {
-              login,
-              host: identity.data.host,
-            })
-          : gt("Acts as {login} on {host} with this machine's GitHub credential.", {
-              login,
-              host: identity.data.host,
-            })
+          ? gt`Acts as ${{ login }} on ${{ host: identity.data.host }} with this project's own token.`
+          : gt`Acts as ${{ login }} on ${{ host: identity.data.host }} with this machine's GitHub credential.`
         : identity.data.error !== null
-          ? gt("Could not read the GitHub account on {host}: {error}", {
-              host: identity.data.host,
-              error: identity.data.error,
-            })
-          : gt("Uses this machine's GitHub credential.");
+          ? gt`Could not read the GitHub account on ${{ host: identity.data.host }}: ${{ error: identity.data.error }}`
+          : gt`Uses this machine's GitHub credential.`;
 
   return (
     <SettingsRow
       title={
         showEnvironment
-          ? gt("GitHub token on {environment}", {
-              environment: member.environmentLabel ?? gt("this machine"),
-            })
-          : gt("GitHub token")
+          ? gt`GitHub token on ${{ environment: member.environmentLabel ?? gt`this machine` }}`
+          : gt`GitHub token`
       }
-      description={gt(
-        "Used instead of the machine's GitHub credential for this project's GitHub requests on the server, including the agents' pull request and CI tools. A token GitHub refuses fails those requests rather than falling back. Git fetch and push keep their own credentials.",
-      )}
+      description={gt`Used instead of the machine's GitHub credential for this project's GitHub requests on the server, including the agents' pull request and CI tools. A token GitHub refuses fails those requests rather than falling back. Git fetch and push keep their own credentials.`}
     >
       <form
         className="grid gap-2 pb-2"
@@ -152,7 +139,7 @@ function ProjectGitHubTokenRow({
               <SecretSourceInput
                 id={`project-github-token-${environmentId}-${projectId}`}
                 size="sm"
-                aria-label={gt("Project GitHub token")}
+                aria-label={gt`Project GitHub token`}
                 environmentId={environmentId}
                 configured={isSaved && !isSecretReference(savedToken)}
                 value={draft}

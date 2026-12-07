@@ -1151,13 +1151,14 @@ function matchesListFilters(input: OrchestratorMcpThreadListInput, nowMs: number
   // An empty list is no filter: clients that fill every optional field send `[]`.
   const statuses =
     input.statuses === undefined || input.statuses.length === 0 ? null : new Set(input.statuses);
-  const titleContains = input.titleContains?.toLocaleLowerCase();
+  const titleContains = input.titleContains?.normalize("NFC").toLocaleLowerCase();
   return (thread: OrchestrationV2ThreadShell) =>
     (statuses === null || statuses.has(threadStatus(thread))) &&
     (input.settled === undefined || threadSettlement(thread).settled === input.settled) &&
     (input.snoozed === undefined || isSnoozed(thread, nowMs) === input.snoozed) &&
     (input.pinned === undefined || isUserPinnedThread(thread) === input.pinned) &&
-    (titleContains === undefined || thread.title.toLocaleLowerCase().includes(titleContains));
+    (titleContains === undefined ||
+      thread.title.normalize("NFC").toLocaleLowerCase().includes(titleContains));
 }
 
 function detailActiveRunId(

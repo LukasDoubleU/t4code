@@ -18,7 +18,7 @@ import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 /** The working row while T3 Code's own compaction runs. */
 export const IDLE_COMPACTING_LABELS = {
@@ -132,7 +132,7 @@ export function agentMessageSenderLabel(
     /** This client's own name for the sender's machine, when it is connected there. */
     readonly environmentLabel?: string | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   const title = input.senderTitle?.trim() || input.sentFrom?.title.trim() || resolve(msg("Agent"));
   if (input.sentFrom === undefined) return title;

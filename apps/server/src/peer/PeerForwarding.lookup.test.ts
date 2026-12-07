@@ -22,6 +22,7 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
+import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../orchestration-v2/ThreadSearch.ts";
@@ -40,6 +41,7 @@ import * as PeerLinkRequests from "./PeerLinkRequests.ts";
 import * as PeerLinks from "./PeerLinks.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 import * as RemoteDelegation from "./RemoteDelegation.ts";
+import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
 const box = descriptorOf("environment-box", "Box");
@@ -151,6 +153,8 @@ const commonLayers = Layer.mergeAll(
     followUp: (_scope, _environmentId, _request, sent) => Effect.succeed(sent),
   }),
   Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
+  Layer.mock(ThreadImportService.ThreadImportService)({}),
+  HandoffTestkit.layerUnused,
   NodeCrypto.layer,
   DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
 );

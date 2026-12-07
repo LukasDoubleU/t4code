@@ -75,7 +75,7 @@ export function ScrollToEndButton(props: {
   const gt = useGT();
   return (
     <TimelineFloatingButton
-      label={gt("Scroll to end")}
+      label={gt`Scroll to end`}
       icon={<ChevronDownIcon className="size-3.5" />}
       detail={props.summary}
       onClick={props.onScrollToEnd}
@@ -87,7 +87,7 @@ export function MyLastMessageButton(props: { readonly onJump: () => void }) {
   const gt = useGT();
   return (
     <TimelineFloatingButton
-      label={gt("My last message")}
+      label={gt`My last message`}
       icon={<CornerLeftUpIcon className="size-3.5" />}
       onClick={props.onJump}
     />

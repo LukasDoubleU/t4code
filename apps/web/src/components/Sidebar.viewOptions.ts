@@ -1,4 +1,8 @@
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  hasUnseenCompletion,
+  resolveThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type {
   ClientSettings,
@@ -9,8 +13,6 @@ import type {
 import type { SidebarThreadSummary } from "../types";
 import {
   groupSidebarThreadsByProject,
-  hasUnseenCompletion,
-  resolveSidebarThreadStatus,
   resolveThreadLastVisitedAt,
   sidebarFolderExpansionKeys,
   sortPinnedThreadsForSidebar,
@@ -70,10 +72,10 @@ export function sidebarGroupingPatch(grouping: SidebarGrouping): ClientSettingsP
 const SIDEBAR_STATUS_GROUPS = ["needs_you", "failed", "completed", "working", "idle"] as const;
 export type SidebarStatusGroup = (typeof SIDEBAR_STATUS_GROUPS)[number];
 
-type SidebarStatusGroupInput = Parameters<typeof resolveSidebarThreadStatus>[0] &
+type SidebarStatusGroupInput = Parameters<typeof resolveThreadListStatus>[0] &
   Parameters<typeof hasUnseenCompletion>[0] &
   Parameters<typeof threadWokeAt>[0] &
-  Pick<SidebarThreadSummary, "lastVisitedAt" | "settledOverride">;
+  Pick<SidebarThreadSummary, "attention" | "lastVisitedAt" | "settledOverride">;
 
 /**
  * The status a thread's row shows, as a group: Approval, Input, Needs you and Woke need the user;
@@ -84,7 +86,7 @@ export function resolveSidebarStatusGroup(
   thread: SidebarStatusGroupInput,
   context: { readonly now: string; readonly localLastVisitedAt: string | undefined },
 ): SidebarStatusGroup {
-  const status = resolveSidebarThreadStatus(thread);
+  const status = resolveThreadListStatus(thread);
   if (
     status === "approval" ||
     status === "input" ||

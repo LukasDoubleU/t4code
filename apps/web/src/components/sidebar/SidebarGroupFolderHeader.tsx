@@ -10,7 +10,7 @@ import {
   HandIcon,
   type LucideIcon,
 } from "lucide-react";
-import { msg, useMessages } from "gt-react";
+import { msg, useMessages, type Msg } from "gt-react";
 import { memo, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -22,30 +22,30 @@ import { sidebarFolderRowId } from "./SidebarProjectFolderHeader";
 
 const STATUS_FOLDERS: Record<
   SidebarStatusGroup,
-  { readonly label: string; readonly Icon: LucideIcon; readonly className: string }
+  { readonly label: string | Msg; readonly Icon: LucideIcon; readonly className: string }
 > = {
   needs_you: {
-    label: msg("Needs you", { $context: "thread status, waiting for the user" }),
+    label: msg({ context: "thread status, waiting for the user" })`Needs you`,
     Icon: HandIcon,
     className: "text-warning-foreground",
   },
   failed: {
-    label: msg("Failed", { $context: "thread status" }),
+    label: msg({ context: "thread status" })`Failed`,
     Icon: CircleAlertIcon,
     className: "text-error",
   },
   working: {
-    label: msg("Working", { $context: "thread status" }),
+    label: msg({ context: "thread status" })`Working`,
     Icon: CircleDashedIcon,
     className: "text-info",
   },
   completed: {
-    label: msg("Completed", { $context: "thread status" }),
+    label: msg({ context: "thread status" })`Completed`,
     Icon: CircleCheckIcon,
     className: "text-success",
   },
   idle: {
-    label: msg("Idle", { $context: "thread status" }),
+    label: msg({ context: "thread status" })`Idle`,
     Icon: CircleIcon,
     className: "text-muted-foreground",
   },
@@ -59,10 +59,10 @@ const FOLDER_DOT_CLASS_NAME = {
 } as const;
 
 const FOLDER_DOT_LABEL = {
-  attention: msg(", needs you", { $context: "folder status, read after its name" }),
-  failed: msg(", failed", { $context: "folder status, read after its name" }),
-  unread: msg(", done", { $context: "folder status, read after its name" }),
-  working: msg(", working", { $context: "folder status, read after its name" }),
+  attention: msg({ context: "folder status, read after its name" })`, needs you`,
+  failed: msg({ context: "folder status, read after its name" })`, failed`,
+  unread: msg({ context: "folder status, read after its name" })`, done`,
+  working: msg({ context: "folder status, read after its name" })`, working`,
 } as const;
 
 const NO_VISITS: Readonly<Record<string, string>> = {};

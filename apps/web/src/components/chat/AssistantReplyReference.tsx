@@ -29,12 +29,12 @@ export function AssistantReplyChip(props: {
       <Link
         {...sourceLink}
         className="inline-flex h-full min-w-0 items-center gap-[0.33em] rounded-sm text-inherit no-underline focus-visible:outline-2 focus-visible:outline-foreground"
-        aria-label={gt("Go to the reply: {label}", { label })}
+        aria-label={gt`Go to the reply: ${{ label }}`}
       >
         <ReplyIcon aria-hidden="true" />
         <ContextChipLabel className="max-w-[20em]">{label}</ContextChipLabel>
       </Link>
-      <ContextChipAction aria-label={gt("Remove reply reference")} onClick={props.onRemove}>
+      <ContextChipAction aria-label={gt`Remove reply reference`} onClick={props.onRemove}>
         <XIcon aria-hidden="true" />
       </ContextChipAction>
     </ContextChip>
@@ -54,7 +54,7 @@ export function AssistantReplyReferenceLink({
     <span className="mb-1.5 block" data-markdown-copy={serializeAssistantReplyReference(reference)}>
       <Link
         {...sourceLink}
-        title={gt("Go to the reply")}
+        title={gt`Go to the reply`}
         className="chat-markdown-citation inline-flex max-w-full items-center gap-1.5 rounded-sm text-muted-foreground text-xs no-underline hover:text-foreground focus-visible:outline-2 focus-visible:outline-foreground"
       >
         <ReplyIcon aria-hidden="true" className="size-3 shrink-0" />

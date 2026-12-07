@@ -19,7 +19,7 @@ export function ExpertsFeedButton() {
           <Button
             size="icon-xs"
             variant="ghost-muted"
-            aria-label={gt("Experts feed")}
+            aria-label={gt`Experts feed`}
             aria-pressed={open}
             data-testid="sidebar-experts-feed"
             onClick={() => {

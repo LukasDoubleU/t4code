@@ -32,7 +32,7 @@ import "~/index.css";
 import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { MessagesTimeline } from "./MessagesTimeline";
-import { ScrollToEndButton } from "./TimelineOverlays";
+import { ScrollToEndButton, TimelineFloatingButtons } from "./TimelineOverlays";
 import { useTimelineFollow } from "./useTimelineFollow";
 import { resolveTimelineIsAtEnd } from "./MessagesTimeline.logic";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
@@ -1085,11 +1085,9 @@ describe("MessagesTimeline citations", () => {
           onViewportAttach={follow.attachTimelineViewport}
         />
         {follow.showScrollToBottom ? (
-          <ScrollToEndButton
-            summary={null}
-            bottom={4}
-            onScrollToEnd={() => follow.scrollToEnd(true)}
-          />
+          <TimelineFloatingButtons bottom={4}>
+            <ScrollToEndButton summary={null} onScrollToEnd={() => follow.scrollToEnd(true)} />
+          </TimelineFloatingButtons>
         ) : null}
       </div>
     );

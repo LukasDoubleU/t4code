@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveSubagentRowPresentation, subagentThreadTarget } from "./threadAgentsPresentation";
+import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
+
+import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 
 const base = {
   title: null,

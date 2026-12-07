@@ -1147,8 +1147,8 @@ export default function ChatView(props: ChatViewProps) {
         ? {}
         : {
             relation: {
-              label: topicOf !== null ? gt("Topic of") : gt("Started by"),
-              actionLabel: gt("Open parent thread"),
+              label: topicOf !== null ? gt`Topic of` : gt`Started by`,
+              actionLabel: gt`Open parent thread`,
             },
           }),
       ...(launchedBy !== null && parentRef.environmentId === activeThread?.environmentId

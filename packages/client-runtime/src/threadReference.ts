@@ -48,7 +48,7 @@ export function threadChipCopyTarget(
 /** The thread's own id as plain text, for scripts and the `t3` CLI, whether or not it has a pull request. */
 export function threadIdCopyTarget(
   threadId: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ThreadReferenceCopyTarget {
   return {
     kind: "thread",

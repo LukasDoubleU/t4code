@@ -43,7 +43,7 @@ export function ThreadIconDialogHost() {
       <ProjectIconPickerDialog
         current={request.current}
         projectName={request.threadTitle}
-        title={gt("Choose thread icon")}
+        title={gt`Choose thread icon`}
         open
         onOpenChange={(open) => {
           if (!open) finish(null);

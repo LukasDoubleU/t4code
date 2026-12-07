@@ -1,4 +1,4 @@
-import { msg, T, useMessages } from "gt-react";
+import { msg, T, useMessages, type Msg } from "gt-react";
 import { ArrowUpDownIcon } from "lucide-react";
 import type { ReactElement } from "react";
 
@@ -22,17 +22,23 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 
-const SORT_OPTIONS: ReadonlyArray<{ readonly value: SidebarThreadSort; readonly label: string }> = [
-  { value: "manual", label: msg("Manual", { $context: "sort order, as arranged by hand" }) },
+const SORT_OPTIONS: ReadonlyArray<{
+  readonly value: SidebarThreadSort;
+  readonly label: string | Msg;
+}> = [
+  { value: "manual", label: msg({ context: "sort order, as arranged by hand" })`Manual` },
   { value: "last_message", label: msg("Last message") },
-  { value: "status", label: msg("Status", { $context: "sort order, by thread status" }) },
+  { value: "status", label: msg({ context: "sort order, by thread status" })`Status` },
 ];
 
-const GROUP_OPTIONS: ReadonlyArray<{ readonly value: SidebarGrouping; readonly label: string }> = [
-  { value: "none", label: msg("None", { $context: "grouping, no grouping" }) },
+const GROUP_OPTIONS: ReadonlyArray<{
+  readonly value: SidebarGrouping;
+  readonly label: string | Msg;
+}> = [
+  { value: "none", label: msg({ context: "grouping, no grouping" })`None` },
   { value: "project", label: msg("Project") },
   { value: "machine", label: msg("Machine") },
-  { value: "status", label: msg("Status", { $context: "grouping, by thread status" }) },
+  { value: "status", label: msg({ context: "grouping, by thread status" })`Status` },
 ];
 
 /** Client settings back these choices, so each device keeps its own. */

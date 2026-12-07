@@ -3,7 +3,7 @@ import {
   type FilesystemEntryMetadata,
   type ThreadId,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, part, plural } from "gt-react";
 
 import { m, type MessageResolver } from "./i18n/messages";
 
@@ -56,21 +56,28 @@ export function threadMemoryTooltipLabel(
     return stale === null
       ? resolve(msg("No notes yet"))
       : resolve(
-          msg("No notes yet after {count, plural, one {{count} turn} other {{count} turns}}", {
-            count: stale,
-          }),
+          msg`${plural(
+            { count: stale },
+            {
+              one: part`No notes yet after ${{ count: stale }} turn`,
+              other: part`No notes yet after ${{ count: stale }} turns`,
+            },
+          )}`,
         );
   }
   const label =
     input.updated === null
       ? resolve(msg("Memory"))
-      : resolve(msg("Memory updated {updated}", { updated: input.updated }));
+      : resolve(msg`Memory updated ${{ updated: input.updated }}`);
   return stale === null
     ? label
     : resolve(
-        msg("{label} · unchanged for {count, plural, one {{count} turn} other {{count} turns}}", {
-          label,
-          count: stale,
-        }),
+        msg`${plural(
+          { count: stale },
+          {
+            one: part`${{ label }} · unchanged for ${{ count: stale }} turn`,
+            other: part`${{ label }} · unchanged for ${{ count: stale }} turns`,
+          },
+        )}`,
       );
 }

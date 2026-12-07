@@ -113,7 +113,12 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stabilna",
   "401d077e95c45668": "Masz najnowszą wersję!",
-  "8fad8b3d58041567": ["T3 Code ", ["version"], " to obecnie najnowsza dostępna wersja."],
+  "92254e5f903f9fb6": [
+    ["appName"],
+    " ",
+    ["version"],
+    " is currently the newest version available."
+  ],
   "bc180ba81f137d59": "Dostępna aktualizacja",
   "a26766a65f6111e3": "Dostępna jest nowa wersja T3 Code.",
   "e63b9fa18a099b0c": ["Dostępny jest T3 Code ", ["version"], "."],

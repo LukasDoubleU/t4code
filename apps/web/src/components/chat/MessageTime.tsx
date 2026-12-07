@@ -8,7 +8,7 @@ import {
   formatRelativeTimeLabel,
   msUntilRelativeTimeChange,
 } from "../../timestampFormat";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 export function messageTimeLabel(
@@ -54,14 +54,12 @@ export function MessageTime(props: {
     () => messageTimeLabel(isoDate, style, timestampFormat),
   );
   return (
-    <Tooltip>
-      <TooltipTrigger render={<span className={cn("tabular-nums", props.className)} />}>
-        {label}
-      </TooltipTrigger>
-      <TooltipPopup>
-        {formatChatTimestampTooltip(props.isoDate, props.timestampFormat)}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={<span className={cn("tabular-nums", props.className)} />}
+      label={formatChatTimestampTooltip(props.isoDate, props.timestampFormat)}
+    >
+      {label}
+    </SharedTooltipTrigger>
   );
 }
 

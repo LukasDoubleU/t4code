@@ -82,12 +82,11 @@ export interface ThreadSearchResultsState {
 
 /**
  * Filters a thread list to top-level searchable conversations: excludes archived
- * threads, subagents, remote delegates (`delegatedFrom`), side chats, workflow
- * steps, and departed handoff copies.
+ * threads, subagents, side chats, workflow steps, and departed handoff copies. A task
+ * a linked machine runs for another thread (`delegatedFrom`) stays findable.
  */
 export function filterSearchableThreads<
   T extends Pick<EnvironmentThreadShell, "archivedAt" | "lineage"> & {
-    readonly delegatedFrom?: EnvironmentThreadShell["delegatedFrom"] | undefined;
     readonly handoff?: EnvironmentThreadShell["handoff"] | undefined;
   },
 >(threads: ReadonlyArray<T>): T[] {
@@ -95,7 +94,6 @@ export function filterSearchableThreads<
     (thread) =>
       thread.archivedAt === null &&
       thread.handoff?.state !== "departed" &&
-      thread.delegatedFrom == null &&
       isListedThreadLineage(thread.lineage),
   );
 }

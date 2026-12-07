@@ -19,6 +19,8 @@ Install Git and authenticate on the machine running your T3 Code server (for rem
 
 > Note: Git `push` and `clone` still require Git SSH/HTTPS credentials on the server, separate from API tokens.
 
+> Note: With several `gt` servers and no `fj` login, `owner/repo` and newly published repositories go to `gt`'s default server (`gt config set default_host https://your-server`). With several `gt` accounts on one server, pick one with `gt auth switch <user> --host https://your-server`. If an SSH remote uses a different host name than the server's web address, run `gt config set ssh_host <ssh-host> --host https://your-server`.
+
 ### A different GitHub account for one project
 
 The GitHub credential above is the default for every project. To work on one project as another GitHub account, for example your personal account on a machine signed in to an organization, open the project in **Settings → Projects** and save a token under **GitHub**. The page shows which account the project acts as.
@@ -27,12 +29,10 @@ The token is kept in the server's secret store and can't be viewed again; save a
 
 Git itself does not use this token. `git fetch` and `git push` keep using the checkout's own Git credentials, so point the project's remote at the same account, for example with an SSH host alias or a credential helper scoped to the repository.
 
-> Note: With several `gt` servers and no `fj` login, `owner/repo` and newly published repositories go to `gt`'s default server (`gt config set default_host https://your-server`). With several `gt` accounts on one server, pick one with `gt auth switch <user> --host https://your-server`. If an SSH remote uses a different host name than the server's web address, run `gt config set ssh_host <ssh-host> --host https://your-server`.
-
 ## Start, clone, or publish a project
 
 - **New project**: Run **New project** from the command palette (`Cmd/Ctrl+K`) or **Add Project** to initialize a new Git repo in `~/.t3/projects/<slug>` with a README, icon, and first commit (optionally creating a private GitHub repo).
-- **Clone**: On web and desktop, choose **Clone repository** in the [new thread dialog](./thread-sidebar.md#the-new-thread-dialog) (`mod+n`, or **Add project** in the sidebar or command palette) and paste `owner/repo` for GitHub, an HTTPS or SSH clone URL, or a branch or file page URL. Enter clones it next to your other projects; choose **Clone into another folder** to pick the folder. Cloning runs in the background so you can draft your first prompt immediately; falls back to HTTPS if SSH auth fails, and to SSH if GitHub HTTPS auth fails. Enable **Clone into host folders** (**Settings → Threads**, or **Source control** on mobile) for `ghq`-style `<host>/<owner>/<repo>` paths.
+- **Clone**: On web and desktop, choose **Clone repository** in the [new thread dialog](./thread-sidebar.md#the-new-thread-dialog) (`mod+n`, or **Add project** in the sidebar or command palette) and paste `owner/repo` for GitHub, an HTTPS or SSH clone URL, or a branch or file page URL. Enter clones it next to your other projects; choose **Clone into another folder** to pick the folder. Cloning runs in the background so you can draft your first prompt immediately; when the host refuses the machine's login over SSH, it tries HTTPS once, and the other way round, and the remote keeps the URL that worked. When both are refused, the error says what to set up on that machine: an SSH key for the host, or for GitHub, `gh auth setup-git`. Enable **Clone into host folders** (**Settings → Threads**, or **Source control** on mobile) for `ghq`-style `<host>/<owner>/<repo>` paths.
 - **Publish**: For a local repo without a remote, **Publish Repository** creates the remote, adds `origin`, and pushes commits. Only GitHub is listed at first; enable other hosts in **Settings → Source control & issues**.
 
 ## Review turn changes

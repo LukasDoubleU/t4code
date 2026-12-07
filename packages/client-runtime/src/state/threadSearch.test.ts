@@ -172,7 +172,7 @@ describe("searchThreadList", () => {
   });
 });
 
-it("filters out subagents, remote delegates, side chats, workflow steps, archived, and departed threads", () => {
+it("filters out subagents, side chats, workflow steps, archived, and departed threads, keeping linked-machine tasks", () => {
   const listedLineage = {
     rootThreadId: ThreadId.make("root"),
     parentThreadId: null,
@@ -228,7 +228,10 @@ it("filters out subagents, remote delegates, side chats, workflow steps, archive
       },
     },
   ];
-  expect(filterSearchableThreads(threads).map((thread) => thread.id)).toEqual(["ok"]);
+  expect(filterSearchableThreads(threads).map((thread) => thread.id)).toEqual([
+    "ok",
+    "remote-delegate",
+  ]);
 });
 
 it("skips environments outside projectIdsByEnvironment", () => {

@@ -90,6 +90,12 @@ const CLONE_ENV = {
   // English progress without overriding LC_CTYPE, which a global post-checkout hook inherits.
   LANGUAGE: "C",
 } satisfies NodeJS.ProcessEnv;
+const SSH_FALLBACK_ENV = {
+  ...CLONE_ENV,
+  // Refuse GUI askpass prompts during an automatic SSH fallback; ssh-agent still answers.
+  SSH_ASKPASS: "",
+  SSH_ASKPASS_REQUIRE: "never",
+} satisfies NodeJS.ProcessEnv;
 // Well inside the tracker's stall window, at about the pace git itself reports.
 const LFS_DOWNLOAD_POLL_INTERVAL = Duration.seconds(2);
 
@@ -174,19 +180,34 @@ function publishPushFailureDetail(input: {
   }
 }
 
+type CloneFallback =
+  | { readonly protocol: "https"; readonly url: string }
+  | { readonly protocol: "ssh"; readonly url: string };
+
 /**
  * A machine often has only SSH keys or only an HTTPS login for a host, so a refused clone retries
  * once over the other protocol, unless the caller asked for the one that failed. Only a looked-up
- * repository's own URLs are used as they are; others are rewritten, never guessed.
+ * repository's own URLs are used as they are; others are rewritten, never guessed. A URL with
+ * embedded credentials is an HTTPS login and never moves to SSH.
  */
-function fallbackCloneUrl(
+function fallbackClone(
   input: SourceControlCloneRepositoryInput,
   prepared: SourceControlPreparedClone,
-): string | null {
+): CloneFallback | null {
   const protocol = cloneUrlProtocol(prepared.cloneUrl);
   if (protocol === null || input.protocol === protocol) return null;
-  if (prepared.repository?.sshUrl === prepared.cloneUrl) return prepared.repository.url;
-  return cloneUrlForProtocol(prepared.cloneUrl, protocol === "ssh" ? "https" : "ssh");
+  if (protocol === "ssh") {
+    const url =
+      prepared.repository?.sshUrl === prepared.cloneUrl
+        ? prepared.repository.url
+        : cloneUrlForProtocol(prepared.cloneUrl, "https");
+    return url === null || url === prepared.cloneUrl ? null : { protocol: "https", url };
+  }
+  if (!/^https:\/\//i.test(prepared.cloneUrl) || prepared.remoteUrl !== prepared.cloneUrl) {
+    return null;
+  }
+  const url = cloneUrlForProtocol(prepared.cloneUrl, "ssh");
+  return url === null || url === prepared.cloneUrl ? null : { protocol: "ssh", url };
 }
 
 const failureReason = (error: SourceControlRepositoryError) =>
@@ -398,6 +419,7 @@ export const make = Effect.gen(function* () {
     destinationPath: string,
     cloneUrl: string,
     options?: SourceControlCloneOptions,
+    env: NodeJS.ProcessEnv = CLONE_ENV,
   ) {
     const onProgress = options?.onProgress;
     // Git mixes progress and diagnostics on stderr; retain non-progress tail lines for failure details.
@@ -430,7 +452,7 @@ export const make = Effect.gen(function* () {
         maxOutputBytes: 256 * 1024,
         appendTruncationMarker: true,
         keepLineCallbacksAfterTruncation: true,
-        env: CLONE_ENV,
+        env,
         progress: { onStderrLine },
       })
       .pipe(
@@ -479,8 +501,7 @@ export const make = Effect.gen(function* () {
   ) {
     const prepared = yield* prepareClone(input);
     const firstProtocol = cloneUrlProtocol(prepared.cloneUrl);
-    const fallbackUrl = fallbackCloneUrl(input, prepared);
-    const fallbackProtocol = fallbackUrl === null ? null : cloneUrlProtocol(fallbackUrl);
+    const fallback = fallbackClone(input, prepared);
     const remoteUrl = yield* runClone(
       input,
       prepared.destinationPath,
@@ -489,7 +510,7 @@ export const make = Effect.gen(function* () {
     ).pipe(
       Effect.as(prepared.remoteUrl),
       Effect.catch((firstError) => {
-        if (fallbackUrl === null || fallbackProtocol === null || !isLoginRejection(firstError)) {
+        if (fallback === null || !isLoginRejection(firstError)) {
           return Effect.fail(
             firstProtocol !== null && failureReason(firstError) === "authentication_failed"
               ? new SourceControlRepositoryError({
@@ -501,8 +522,14 @@ export const make = Effect.gen(function* () {
               : firstError,
           );
         }
-        return runClone(input, prepared.destinationPath, fallbackUrl, options).pipe(
-          Effect.as(redactRemoteUrl(fallbackUrl)),
+        return runClone(
+          input,
+          prepared.destinationPath,
+          fallback.url,
+          options,
+          fallback.protocol === "ssh" ? SSH_FALLBACK_ENV : CLONE_ENV,
+        ).pipe(
+          Effect.as(redactRemoteUrl(fallback.url)),
           Effect.mapError(
             (secondError) =>
               new SourceControlRepositoryError({
@@ -512,8 +539,8 @@ export const make = Effect.gen(function* () {
                   firstProtocol !== null &&
                   failureReason(firstError) === "authentication_failed" &&
                   failureReason(secondError) === "authentication_failed"
-                    ? cloneLoginFailureDetail(prepared.cloneUrl, [firstProtocol, fallbackProtocol])
-                    : `${firstError.detail} Cloning over ${PROTOCOL_LABELS[fallbackProtocol]} instead also failed: ${secondError.detail}`,
+                    ? cloneLoginFailureDetail(prepared.cloneUrl, [firstProtocol, fallback.protocol])
+                    : `${firstError.detail} Cloning over ${PROTOCOL_LABELS[fallback.protocol]} instead also failed: ${secondError.detail}`,
                 cause: secondError.cause,
               }),
           ),

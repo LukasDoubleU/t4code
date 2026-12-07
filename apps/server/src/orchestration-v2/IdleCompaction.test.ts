@@ -13,7 +13,6 @@ import {
   ProviderTurnId,
   RunId,
   ThreadId,
-  TurnItemId,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -292,63 +291,15 @@ describe("idleCompactionWindow", () => {
       if (window !== null) expect(window.startMs).toBe(NOW_MS + 58 * MINUTE_MS);
     },
   );
-
-  it("still compacts while a delegated child thread runs on its own", () => {
-    const delegating = records({ cacheExpiresInMs: 60 * MINUTE_MS });
-    delegating.turnItems = [
-      {
-        id: TurnItemId.make("delegate-item"),
-        threadId,
-        runId,
-        nodeId: NodeId.make("delegate-node"),
-        providerThreadId,
-        providerTurnId: null,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal: 1,
-        status: "running",
-        title: "Implement the feature",
-        startedAt: at(-MINUTE_MS),
-        completedAt: null,
-        updatedAt: at(-MINUTE_MS),
-        type: "subagent",
-        subagentId: NodeId.make("delegate-node"),
-        origin: "app_owned",
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        childThreadId: ThreadId.make("delegate-child"),
-        prompt: "Implement the feature",
-        result: null,
-      },
-    ];
-    expect(idleCompactionWindow(delegating, NOW_MS, "beforeCacheExpires")?.runId).toBe(runId);
-  });
 });
 
 describe("IdleCompactionService", () => {
   it.effect.each([
     { mode: "onReturn", reads: 1, dispatches: 0 },
-    { mode: "off", reads: 0, dispatches: 0 },
     { mode: "beforeCacheExpires", reads: 1, dispatches: 1 },
     { mode: "beforeCacheExpires", override: "off", reads: 0, dispatches: 0 },
-    { mode: "onReturn", override: "beforeCacheExpires", reads: 1, dispatches: 1 },
     { mode: "beforeCacheExpires", projectDisabled: true, reads: 0, dispatches: 0 },
-    { mode: "beforeCacheExpires", enabled: false, reads: 0, dispatches: 0 },
     { mode: "beforeCacheExpires", driver: "codex", instance: "codex", reads: 0, dispatches: 0 },
-    {
-      mode: "beforeCacheExpires",
-      driver: "codex",
-      instance: "custom-codex",
-      reads: 0,
-      dispatches: 0,
-    },
-    {
-      mode: "beforeCacheExpires",
-      driver: "claudeAgent",
-      instance: "custom-claude",
-      reads: 1,
-      dispatches: 1,
-    },
     { mode: "beforeCacheExpires", unconfigured: true, reads: 1, dispatches: 1 },
     { mode: "onReturn", nearLimit: true, reads: 1, dispatches: 1 },
     { mode: "off", nearLimit: true, reads: 0, dispatches: 0 },

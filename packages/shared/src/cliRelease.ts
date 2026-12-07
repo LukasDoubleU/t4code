@@ -159,10 +159,9 @@ const CLI_RELEASE_TAG = new RegExp(
 );
 
 /**
- * Drafts are skipped because their assets are not downloadable. Prereleases are
- * never stable, whatever their version says: the fork's X.Y.Z-test.N builds
- * carry no nightly or preview marker. GitHub lists releases in no reliable
- * version order (the fork's t4.9 came before t4.13), so the highest one wins.
+ * Drafts count only when authenticated. Prereleases are never stable: the fork's X.Y.Z-test.N
+ * builds carry no channel marker. GitHub's release order is not version order, so the highest
+ * version wins.
  */
 export function newestCliReleaseVersion(
   releases: ReadonlyArray<{
@@ -171,10 +170,12 @@ export function newestCliReleaseVersion(
     readonly prerelease?: boolean | undefined;
   }>,
   channel: CliReleaseChannel,
+  options?: { readonly includeDrafts?: boolean },
 ): string | undefined {
   let newest: string | undefined;
   for (const release of releases) {
-    if (release.draft || (channel === "stable" && release.prerelease)) continue;
+    if (release.draft && options?.includeDrafts !== true) continue;
+    if (channel === "stable" && release.prerelease) continue;
     const version = CLI_RELEASE_TAG.exec(release.tag_name)?.[1];
     if (version === undefined || cliReleaseChannelOf(version) !== channel) continue;
     if (newest === undefined || compareSemverVersions(version, newest) > 0) newest = version;

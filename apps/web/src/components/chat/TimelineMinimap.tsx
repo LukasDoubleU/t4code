@@ -173,13 +173,8 @@ export function TimelineMinimap({
           <button
             aria-label={
               activePreview?.kind === "group"
-                ? gt("Jump to {count} turns from: {text}", {
-                    count: activePreview.turnCount,
-                    text: activePreview.firstUserText ?? gt("User message"),
-                  })
-                : gt("Jump to message: {text}", {
-                    text: activePreview?.userText ?? gt("User message"),
-                  })
+                ? gt`Jump to ${{ count: activePreview.turnCount }} turns from: ${{ text: activePreview.firstUserText ?? gt`User message` }}`
+                : gt`Jump to message: ${{ text: activePreview?.userText ?? gt`User message` }}`
             }
             className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             onBlur={() => setActiveIndex(null)}
@@ -192,6 +187,14 @@ export function TimelineMinimap({
               event.currentTarget.blur();
             }}
             onFocus={() => setActiveIndex((current) => current ?? currentMarkIndex ?? 0)}
+            // Capture so Escape dismisses the preview before embedded side-chat bubble listeners.
+            onKeyDownCapture={(event) => {
+              if (event.key !== "Escape" || activeMark === null || event.defaultPrevented) return;
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setActiveIndex(null);
+            }}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown") {
                 event.preventDefault();
@@ -268,15 +271,13 @@ export function TimelineMinimap({
                   {activePreview.kind === "group" ? (
                     <>
                       <span className="block text-muted-foreground text-xs leading-4">
-                        {gt("{count} turns", { count: activePreview.turnCount })}
+                        {gt`${{ count: activePreview.turnCount }} turns`}
                       </span>
                       <span className="mt-1 block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm font-medium leading-5">
                         {activePreview.firstUserText ?? <T>User message</T>}
                       </span>
                       <span className="block max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-muted-foreground text-sm leading-5">
-                        {gt("to {text}", {
-                          text: activePreview.lastUserText ?? gt("User message"),
-                        })}
+                        {gt`to ${{ text: activePreview.lastUserText ?? gt`User message` }}`}
                       </span>
                     </>
                   ) : (
@@ -327,7 +328,7 @@ function TimelineMinimapNavigationButton({
 }) {
   const gt = useGT();
   const previous = direction === "previous";
-  const label = previous ? gt("Previous turn") : gt("Next turn");
+  const label = previous ? gt`Previous turn` : gt`Next turn`;
   const Icon = previous ? ChevronUpIcon : ChevronDownIcon;
 
   return (

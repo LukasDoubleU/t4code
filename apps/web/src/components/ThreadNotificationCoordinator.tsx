@@ -33,6 +33,7 @@ import {
   threadNotificationTag,
   unlockNotificationAudio,
 } from "../threadNotifications";
+
 import {
   createThreadNotificationGate,
   observeThreadNotification,
@@ -272,6 +273,7 @@ export function startThreadNotifications(
         continue;
       }
       const thread = presentThreadShell(environmentId, rawThread, subagentRequest);
+
       const state = {
         raw: rawThread,
         subagentRequest,

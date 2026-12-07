@@ -5,6 +5,7 @@
 !else
   ${StrRep}
   !define T3StrRep '${StrRep}'
+  Var t3AppWasRunning
 !endif
 
 ; Fork-only: T4 Code registers under its own product code (nsis.guid in
@@ -17,6 +18,9 @@
 ; Fork-only: the executable keeps T3 Code's product name, so name the app as
 ; its shortcuts and Apps entry do.
 !macro customAppRunningMessages
+  !ifndef BUILD_UNINSTALLER
+    StrCpy $t3AppWasRunning 1
+  !endif
   ${T3StrRep} $appRunningMessage $appRunningMessage "${PRODUCT_NAME}" "${SHORTCUT_NAME}"
   ${T3StrRep} $appClosingMessage $appClosingMessage "${PRODUCT_NAME}" "${SHORTCUT_NAME}"
   ${T3StrRep} $appCannotBeClosedMessage $appCannotBeClosedMessage "${PRODUCT_NAME}" "${SHORTCUT_NAME}"
@@ -78,5 +82,13 @@
   Pop $0
   ${If} $0 == $INSTDIR
     DeleteRegKey HKCU "${T3CODE_UNINSTALL_KEY}"
+  ${EndIf}
+
+  # The template relaunches after a silent install only with --force-run, which WinGet does not pass.
+  ${If} ${Silent}
+  ${AndIfNot} ${isForceRun}
+  ${AndIf} $t3AppWasRunning == 1
+    HideWindow
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""
   ${EndIf}
 !macroend

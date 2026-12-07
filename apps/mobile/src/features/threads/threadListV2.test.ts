@@ -1121,7 +1121,7 @@ describe("Working section beta", () => {
 });
 
 describe("thread list search filtering and multi-environment metadata", () => {
-  it("excludes remote delegates and departed copies when searching and matches project/environment labels", () => {
+  it("finds linked-machine tasks, excludes departed copies when searching and matches project/environment labels", () => {
     const envBee = EnvironmentId.make("env-bee");
     const listed = makeThread({
       environmentId: envBee,
@@ -1163,6 +1163,6 @@ describe("thread list search filtering and multi-environment metadata", () => {
       ]),
     });
 
-    expect(layout.items.map((item) => item.thread.id)).toEqual(["listed"]);
+    expect(layout.items.map((item) => item.thread.id)).toEqual(["delegate", "listed"]);
   });
 });

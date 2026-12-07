@@ -323,7 +323,7 @@ describe("buildThreadActionItems", () => {
     ]);
   });
 
-  it("excludes orphan remote delegates and departed handoff copies even outside delegatedUnderParent", () => {
+  it("lists linked-machine tasks, even orphaned ones, and excludes departed handoff copies", () => {
     const items = buildThreadActionItems({
       threads: [
         makeThread({ id: ThreadId.make("listed"), title: "Deploy fix" }),
@@ -353,7 +353,10 @@ describe("buildThreadActionItems", () => {
       runThread: async () => undefined,
     });
 
-    expect(items.map((item) => item.value)).toEqual(["thread:environment-local:listed"]);
+    expect(items.map((item) => item.value)).toEqual([
+      "thread:environment-local:listed",
+      "thread:environment-local:orphan-delegate",
+    ]);
   });
 
   it("strips home-directory prefixes from project search terms while preserving description", () => {

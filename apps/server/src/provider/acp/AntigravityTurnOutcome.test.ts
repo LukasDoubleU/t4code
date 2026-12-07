@@ -206,6 +206,7 @@ describe("watchAntigravityPromptOutcome", () => {
             code: "RESOURCE_EXHAUSTED",
             retryable: true,
             resetAt: "2026-11-09T01:05:00.000Z",
+            quota: "exhausted",
           }),
         );
         // The quota reset delay outranks the retry delay here too.

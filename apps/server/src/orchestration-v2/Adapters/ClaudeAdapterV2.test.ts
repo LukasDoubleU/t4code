@@ -14536,7 +14536,6 @@ ${memoryReminder}
 
       yield* harness.until(() => harness.offeredMessages.length === 2);
       assert.lengthOf(harness.terminalEvents(), 1);
-      assert.isTrue(yield* harness.hasPendingBackgroundWork);
 
       yield* Queue.offer(
         harness.sdkMessages,

@@ -369,10 +369,10 @@ it.effect("sql: settlement anchors on the user's and other threads' messages, no
     const shellThread = (yield* store.getShellSnapshot()).threads.find(
       (thread) => thread.id === threadId,
     );
-    // The scheduled run's message carries the user as its author.
+    // A scheduled run carries its task's creator, but only the user's own message counts as theirs.
     assert.equal(
       DateTime.formatIso(shellThread!.latestUserAuthoredMessageAt!),
-      DateTime.formatIso(minutesAgo(20)),
+      DateTime.formatIso(written),
     );
   }).pipe(Effect.provide(layerSql)),
 );

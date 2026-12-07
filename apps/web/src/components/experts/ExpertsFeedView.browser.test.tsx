@@ -54,7 +54,12 @@ vi.mock(import("../../state/expertsFeed"), () => ({
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironment: (environmentId) =>
-    environmentId === there ? ({ label: "Build box" } as ReturnType<typeof useEnvironment>) : null,
+    environmentId === there
+      ? ({
+          label: "Build box",
+          connection: { phase: "available", error: null, traceId: null },
+        } as ReturnType<typeof useEnvironment>)
+      : null,
   usePrimaryEnvironmentId: () => here,
 }));
 vi.mock(import("../../state/session"), async (original) => ({

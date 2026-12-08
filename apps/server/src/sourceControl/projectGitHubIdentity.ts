@@ -28,7 +28,6 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const serverSettings = yield* ServerSettingsService.ServerSettingsService;
   const tokens = yield* ProjectGitHubTokens.ProjectGitHubTokens;
-  const pullRequests = drivers.find(({ driver }) => driver.kind === GITHUB)?.instance.pullRequests;
 
   return ProjectGitHubIdentityService.of({
     read: Effect.fn("ProjectGitHubIdentity.read")(function* ({ projectId }) {
@@ -46,6 +45,8 @@ const make = Effect.gen(function* () {
         ProjectGitHubTokens.projectGitHubToken(settings.value, projectId, host) !== undefined
           ? ("project" as const)
           : ("machine" as const);
+      const pullRequests =
+        project === undefined ? null : (yield* drivers.get(GITHUB))?.pullRequests;
       if (project === undefined || pullRequests == null) {
         return { host, source, login: null, error: null } satisfies ProjectGitHubIdentity;
       }

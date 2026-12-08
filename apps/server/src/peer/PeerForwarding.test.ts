@@ -6,6 +6,7 @@ import {
   EnvironmentId,
   MessageId,
   type OrchestrationV2ConversationMessage,
+  managedPolicyDeniedMessage,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
   type SourceControlCloneRepositoryInput,
@@ -25,8 +26,10 @@ import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
+import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema, McpServer } from "effect/ai";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import type { ProjectionTimelinePageOptions } from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
@@ -560,6 +563,74 @@ it.effect("a message sent there names the thread and machine here that sent it",
           label: "Laptop",
         },
       ]);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("a policy lock stops existing links from reading threads or probing peers", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<Seen>(nothingSeen);
+      const linkSession = yield* Ref.make("");
+      const b = yield* serveBox(seen, linkSession);
+      const linking = yield* Layer.build(layerLinkingEnvironment(laptop));
+      yield* linkTo(Context.get(linking, PeerLinks.PeerLinks), b);
+      yield* Ref.set(linkSession, (yield* b.linkedSessions)[0]!.sessionId);
+
+      const readThread = Effect.gen(function* () {
+        const forwarding = yield* PeerForwarding.PeerForwarding;
+        return yield* forwarding.readThread(
+          {
+            environmentId: laptop.environmentId,
+            requestNamespace: "client:test",
+            thread: undefined,
+            client: { sessionId: "test", label: "Test", access: "full-access" },
+            capabilities: new Set(["orchestration"]),
+            issuedAt: 1,
+          },
+          box.environmentId,
+          { threadId: boxThread },
+        );
+      }).pipe(
+        Effect.provide(
+          PeerForwarding.layer.pipe(
+            Layer.provide(Layer.mock(ThreadManagement.ThreadManagementService)({})),
+          ),
+        ),
+      );
+      yield* Context.get(linking, ServerSettings.ServerSettingsService).updateSettings({
+        linkedEnvironmentsEnabled: false,
+      });
+      yield* readThread.pipe(Effect.provideContext(linking));
+
+      const policy = {
+        organization: "Example Corp",
+        lockedSettings: ["linkedEnvironmentsEnabled"],
+      };
+      const locked = yield* Layer.build(
+        layerLinkingEnvironment(
+          laptop,
+          Layer.succeed(
+            ServerSecretStore.ServerSecretStore,
+            Context.get(linking, ServerSecretStore.ServerSecretStore),
+          ),
+          Layer.succeed(SqlClient.SqlClient, Context.get(linking, SqlClient.SqlClient)),
+          ServerSettings.layerTest({ linkedEnvironmentsEnabled: false }, policy),
+        ),
+      );
+      yield* Ref.set(b.probes, 0);
+      yield* Ref.set(b.bearers, []);
+      const read = yield* readThread.pipe(Effect.provideContext(locked), Effect.result);
+      const links = yield* Context.get(locked, PeerLinks.PeerLinks).list;
+      const message = managedPolicyDeniedMessage(policy.organization, "linked environments");
+      expect.soft(read).toMatchObject({ _tag: "Failure", failure: { message } });
+      expect
+        .soft(links)
+        .toMatchObject([
+          { environmentId: box.environmentId, status: "unreachable", lastError: message },
+        ]);
+      expect.soft(yield* Ref.get(b.probes)).toBe(0);
+      expect(yield* Ref.get(b.bearers)).toHaveLength(0);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

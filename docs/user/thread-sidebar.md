@@ -87,6 +87,10 @@ on Windows and Linux to start a new thread and immediately open another draft. T
 next draft keeps the workspace mode and base branch you selected. With **New
 worktree**, each background submission creates its own worktree.
 
+In an existing idle thread, the same shortcut sends your message and opens the next thread in
+the list; after the last thread, it opens a new thread. If your send shortcut already requires
+`Cmd+Enter` or `Ctrl+Enter`, add `Shift`.
+
 To send the same prompt to several models on web or desktop, **Shift-click** models
 in a new thread's model picker to add or remove them. A regular click returns to a
 single model. Choose a base branch and send. Each selection starts a separate thread
@@ -330,7 +334,7 @@ each:
 
 With **Last message** or **Status** you cannot rearrange pinned or active threads, but you can
 still drag them between sections; the sort decides where a dropped thread lands. **Manual** brings your saved arrangement back. While the Working section is
-on, it orders an ungrouped list by itself.
+on, it orders an ungrouped active list by itself, and you can drag threads within it.
 
 **Group** puts active threads in folders: one per **Project** (see below), one per **Machine**
 starting with your current machine, or one per **Status** in the order above. A machine or status
@@ -373,19 +377,21 @@ This is on by default. Turn it off with **Settings → General → Working secti
 or **Settings → General → Working section** on iOS and Android. Each device keeps its own
 choice.
 
-While this is on, the active list is ordered by when each thread last came back to you, so you
-cannot drag or move threads within it. Your saved order returns when you turn it off.
+While this is on, a thread that comes back from **Working** goes to the top of the active list,
+and the other threads keep their order. On web and desktop you can still drag a thread in the
+active list to change its position.
 
 ### Group threads by project (beta)
 
-Choose **Group > Project** in the sort menu, or turn on **Settings → Labs → Boring sidebar (group
-by project)** on web and desktop, to put active threads in a folder for each project. A project with
+Choose **Group > Project** in the sort menu on web and desktop, or turn on **Settings → Labs →
+Boring sidebar (group by project)** on web, desktop, or mobile, to put active threads in a folder
+for each project. A project with
 no active threads has no folder unless it is pinned or you pick it in the project filter. Click a
 folder to open or close it. A closed folder shows how many threads it holds, and a dot when one of
 them needs you. Use the pen button on a folder, or right-click it, to start a thread in that
 project. Pinned threads stay above the folders, and Background, Snoozed and Settled stay below them.
-In this mode you can drag a thread onto the composer to mention it, but not within the sidebar,
-and the Working section is off. Threads in each folder follow the sort. Pinned projects come
+In this mode you can drag a thread onto the composer to mention it on web and desktop, but not
+within the sidebar or the mobile **Arrange threads** sheet, and the Working section is off. Threads in each folder follow the sort. Pinned projects come
 first, then the others in **Settings → General → Project order**; an archived project's folder
 comes last and shows only while it has active threads. Each device keeps its own choice.
 
@@ -593,6 +599,11 @@ You can also choose **Side chat** from the **+** menu in the right panel. The si
 chat opens as a tab there, with its own composer. Side chats do not show in the
 sidebar. Find one again under **Side chats** in thread details, where it opens
 [like a subagent does](#open-a-thread-beside-the-one-you-are-in).
+
+To ask about a passage, select text in an assistant message and click **Ask in side chat**. A new
+side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and
+the thread's own draft stays as it is. The action shows once the thread's worktree is set up, on a
+server that supports side chats.
 
 A side chat works in the same folder as the thread and starts with the permissions,
 model, and reasoning level shown in the thread's composer, including for its first

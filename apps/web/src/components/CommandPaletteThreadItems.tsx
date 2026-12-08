@@ -260,6 +260,7 @@ export function useCommandPaletteThreadItems(input: {
           sentBy: match.sentBy,
           snippet: match.snippet,
           query: messageSearch.query,
+          quality: match.quality,
         },
         // Opens the thread with find on the word at the matched message, so it is in view.
         run: async () => {

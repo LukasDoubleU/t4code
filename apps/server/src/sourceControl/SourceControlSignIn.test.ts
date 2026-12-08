@@ -1,4 +1,5 @@
 import { SourceControlProviderKind } from "@t3tools/contracts";
+import type { SourceControlDriverInstance } from "@t3tools/source-control-core/server/driver";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
@@ -10,18 +11,19 @@ const github = SourceControlProviderKind.make("github");
 const starWith = (serverVersion: string) =>
   Effect.gen(function* () {
     const starred: string[] = [];
-    const driver = {
-      driver: { kind: github },
-      instance: {
-        starRepository: (_host: string, repository: string) =>
-          Effect.sync(() => {
-            starred.push(repository);
-            return true;
-          }),
-      },
-    } as unknown as SourceControlBuiltInDrivers.SourceControlDriverEntry;
+    const instance = {
+      sourceControl: { kind: github },
+      starRepository: (_host: string, repository: string) =>
+        Effect.sync(() => {
+          starred.push(repository);
+          return true;
+        }),
+    } as unknown as SourceControlDriverInstance;
     const signIn = yield* SourceControlSignIn.make(serverVersion).pipe(
-      Effect.provideService(SourceControlBuiltInDrivers.SourceControlDrivers, [driver]),
+      Effect.provideService(
+        SourceControlBuiltInDrivers.SourceControlDrivers,
+        SourceControlBuiltInDrivers.fromInstances([instance]),
+      ),
     );
     const result = yield* signIn.star({
       provider: github,

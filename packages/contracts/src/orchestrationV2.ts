@@ -2906,6 +2906,15 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
   lastTitleRegeneration: OrchestrationV2ThreadShell.fields.lastTitleRegeneration,
+  launchedBy: OrchestrationV2ThreadShell.fields.launchedBy,
+  latestRunOrigin: OrchestrationV2ThreadShell.fields.latestRunOrigin,
+  latestUserRunCompletedAt: OrchestrationV2ThreadShell.fields.latestUserRunCompletedAt,
+  accountFailoverDisabledAt: OrchestrationV2ThreadShell.fields.accountFailoverDisabledAt,
+  continuedFrom: OrchestrationV2ThreadShell.fields.continuedFrom,
+  continuedIn: OrchestrationV2ThreadShell.fields.continuedIn,
+  memoryUnchangedTurns: OrchestrationV2ThreadShell.fields.memoryUnchangedTurns,
+  attention: OrchestrationV2ThreadShell.fields.attention,
+  icon: OrchestrationV2ThreadShell.fields.icon,
   deletedAt: Schema.optionalKey(OrchestrationV2ThreadShell.fields.deletedAt),
 } satisfies Record<Exclude<keyof typeof OrchestrationV2ThreadShell.fields, "id">, unknown>);
 export type OrchestrationV2ThreadShellPatch = typeof OrchestrationV2ThreadShellPatch.Type;

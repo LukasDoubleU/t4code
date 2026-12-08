@@ -1,4 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off - Measures real local HTTP, SSE, and WebSocket sockets.
+import * as ThreadFreshStart from "../src/memory/ThreadFreshStart.ts";
+import * as ThreadMemory from "../src/memory/ThreadMemory.ts";
+import * as ThreadCatchUpService from "../src/orchestration-v2/ThreadCatchUpService.ts";
+import * as PeerKeybindings from "../src/peer/PeerKeybindings.ts";
+import * as ProjectGitHubIdentity from "../src/sourceControl/projectGitHubIdentity.ts";
 import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
@@ -1533,6 +1538,11 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           markDisconnected: () => Effect.void,
           awaitInvalidation: () => Effect.never,
         }),
+        Layer.mock(PeerKeybindings.PeerKeybindings)({}),
+        Layer.mock(ProjectGitHubIdentity.ProjectGitHubIdentityService)({}),
+        Layer.mock(ThreadFreshStart.ThreadFreshStart)({}),
+        Layer.mock(ThreadMemory.ThreadMemory)({ directory: "/unused" }),
+        Layer.mock(ThreadCatchUpService.ThreadCatchUpService)({}),
       ).pipe(Layer.provideMerge(layerConfigAndAuth));
 
       class BenchmarkHttpApi extends HttpApi.make("environment")

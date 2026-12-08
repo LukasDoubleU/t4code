@@ -206,13 +206,13 @@ const staleAlternate: ServerProvider = {
 };
 
 const probedAlternate = (
-  refreshUsage: NonNullable<ProviderInstance["snapshot"]["refreshUsage"]>,
+  probe: ReturnType<NonNullable<ProviderInstance["snapshot"]["refreshUsage"]>>,
   afterProbe: ServerProvider,
 ): AlternateAccount => ({
   reading: staleAlternate,
   snapshot: {
     getSnapshot: Effect.succeed(afterProbe),
-    refreshUsage,
+    refreshUsage: () => probe,
   } as unknown as ProviderInstance["snapshot"],
 });
 const freshAlternate = snapshot(alternateInstanceId, "c5", "five@example.com", 10);
@@ -275,7 +275,7 @@ const bankedAccount = (
     instance: {
       ...instance(modelSelection.instanceId, driver, {
         getSnapshot: Effect.sync(() => current),
-        refreshUsage: Effect.void,
+        refreshUsage: () => Effect.void,
       } as unknown as ProviderInstance["snapshot"]),
       displayName: "c2",
       consumeResetCredit: (creditId) =>
@@ -1125,7 +1125,7 @@ it.layer(
       reading: blockedAlternate,
       snapshot: {
         getSnapshot: Effect.succeed(blockedAlternate),
-        refreshUsage: Effect.void,
+        refreshUsage: () => Effect.void,
       } as unknown as ProviderInstance["snapshot"],
     },
     bankedAccount(300, longWaitRedemptions),

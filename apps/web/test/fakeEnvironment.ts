@@ -239,8 +239,6 @@ export interface FakeThread {
   readonly providerSubagentOf?: ThreadId;
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
-  /** Makes this a task delegated from that thread, as a linked environment runs one. */
-  readonly delegatedFrom?: ThreadId;
   /** Its shell reports this pending runtime request. */
   readonly pendingRequestKind?: "user_input" | "command";
   readonly archived?: true;
@@ -258,7 +256,8 @@ export interface FakeThread {
   readonly pullRequests?: OrchestrationV2ThreadShell["pullRequests"];
   /** Makes this a thread a linked environment's agent started, delegated from that thread. */
   readonly linkOrigin?: OrchestrationV2ThreadShell["linkOrigin"];
-  readonly delegatedFrom?: OrchestrationV2ThreadShell["delegatedFrom"];
+  /** A thread id makes this a task delegated from that thread in this environment. */
+  readonly delegatedFrom?: ThreadId | OrchestrationV2ThreadShell["delegatedFrom"];
   readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly items: ReadonlyArray<OrchestrationV2TurnItem>;
   readonly pinnedAt?: DateTime.Utc;
@@ -312,7 +311,6 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.issues === undefined ? {} : { issues: thread.issues }),
     ...(thread.pullRequests === undefined ? {} : { pullRequests: thread.pullRequests }),
     ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
-    ...(thread.delegatedFrom === undefined ? {} : { delegatedFrom: thread.delegatedFrom }),
     lineage: {
       rootThreadId: parentOf(thread) ?? thread.id,
       parentThreadId: parentOf(thread) ?? null,
@@ -323,11 +321,14 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.delegatedFrom === undefined
       ? {}
       : {
-          delegatedFrom: {
-            environmentId: ENVIRONMENT_ID,
-            threadId: thread.delegatedFrom,
-            title: "Delegating thread",
-          },
+          delegatedFrom:
+            typeof thread.delegatedFrom === "string"
+              ? {
+                  environmentId: ENVIRONMENT_ID,
+                  threadId: thread.delegatedFrom,
+                  title: "Delegating thread",
+                }
+              : thread.delegatedFrom,
         }),
     createdBy: thread.providerSubagentOf ? "agent" : "user",
     creationSource: thread.providerSubagentOf ? "provider" : "web",

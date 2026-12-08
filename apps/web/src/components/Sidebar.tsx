@@ -2428,7 +2428,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       16;
     // dnd-kit compensates for the headers above the lifted row once, on pickup.
     dragScrollRef.current =
-      viewport && projectFolders === null && activeSection !== "working"
+      viewport && folders === null && activeSection !== "working"
         ? {
             viewport,
             top: viewport.scrollTop,

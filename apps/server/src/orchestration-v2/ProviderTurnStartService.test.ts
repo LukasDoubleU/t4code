@@ -1539,7 +1539,6 @@ function makeLocalCommandHarness(input: {
     interruptRun,
     settledRuns,
     getThreadRecords,
-    getThread,
     getTurnStartContext,
     getInheritedBackgroundTurnItems,
     getThread,

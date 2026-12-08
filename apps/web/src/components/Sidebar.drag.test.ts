@@ -479,7 +479,7 @@ describe("sidebar drag projection", () => {
     });
 
     it("takes the header's measured height instead of the drag label's", () => {
-      const strategy = createSidebarSortingStrategy({ ...input, boundaryLabelHeight: 24 });
+      const strategy = createSidebarSortingStrategy(input);
       const args = layout(items, "a2", "a1");
       const rects = args.rects.map((rect, index) =>
         index === 0 ? { ...rect, height: 32, bottom: rect.top + 32 } : rect,

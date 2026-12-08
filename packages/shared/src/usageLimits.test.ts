@@ -1015,6 +1015,7 @@ describe("pooled account columns", () => {
           accentColor: undefined,
           environments: [{ environmentId: EnvironmentId.make("env-a"), label: "Laptop" }],
           sourceLabel: null,
+          instances: [],
           redeem: null,
           limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows: interleaved },
         },

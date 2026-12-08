@@ -175,7 +175,7 @@ export const layerPolicy = Layer.effect(
       const instance = yield* instances.getInstance(instanceId);
       const refreshUsage = instance?.snapshot.refreshUsage;
       if (instance === undefined || refreshUsage === undefined) return [];
-      const probe = yield* refreshUsage.pipe(
+      const probe = yield* refreshUsage().pipe(
         Effect.andThen(instance.snapshot.getSnapshot),
         Effect.forkIn(layerScope),
       );

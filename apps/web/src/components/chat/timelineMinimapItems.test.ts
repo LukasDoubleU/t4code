@@ -149,10 +149,19 @@ describe("resolveTimelineMinimapPreview", () => {
   it("keeps single tildes as the user message bubble shows them", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
-      rowIndex: 0,
-      userText: "Deploy takes 2~3 days, review 4~5 days",
-      assistantText: null,
+      firstItemIndex: 0,
+      items: [
+        {
+          id: "turn-1",
+          rowIndex: 0,
+          userText: "Deploy takes 2~3 days, review 4~5 days",
+          assistantText: null,
+          userAuthored: true,
+        },
+      ],
     });
-    expect(preview?.userText).toBe("Deploy takes 2~3 days, review 4~5 days");
+    expect(preview?.kind === "turn" ? preview.userText : null).toBe(
+      "Deploy takes 2~3 days, review 4~5 days",
+    );
   });
 });

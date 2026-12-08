@@ -15,6 +15,7 @@ import * as Scope from "effect/Scope";
 import { FetchHttpClient } from "effect/http";
 
 import * as BuiltInDrivers from "./builtInDrivers.ts";
+import * as ProjectGitHubTokenTestkit from "./projectGitHubToken.testkit.ts";
 import { sourceControlDefinitions } from "./sourceControlDefinitions.ts";
 
 const mock = vi.hoisted(() => ({
@@ -45,6 +46,7 @@ const layerTest = Layer.mergeAll(
   TestSourceControlHost.layer(),
   SourceControlRateLimit.layer,
   FeatureFlags.layerTest(),
+  ProjectGitHubTokenTestkit.layer({ settings: {} }),
 );
 
 function setup() {

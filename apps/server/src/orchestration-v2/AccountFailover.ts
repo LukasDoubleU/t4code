@@ -39,7 +39,6 @@ import {
   type TriggerReason,
 } from "../fallback/fallbackChain.ts";
 import * as ProviderFallback from "../fallback/ProviderFallback.ts";
-import { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -433,6 +432,11 @@ const make = Effect.gen(function* () {
   const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
   const policy = yield* AccountFailoverPolicy;
   const fallback = yield* ProviderFallback.ProviderFallbackPolicy;
+  // Loaded here: a static import closes a cycle through ThreadLaunchService, which
+  // ScheduledTaskService reads while its module loads.
+  const { ScheduledTaskService } = yield* Effect.promise(
+    () => import("../scheduledTasks/ScheduledTaskService.ts"),
+  );
   const scheduledTasks = yield* Effect.serviceOption(ScheduledTaskService);
 
   // The scheduled task a run serves, through the moves that continued it.

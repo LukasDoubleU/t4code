@@ -91,6 +91,7 @@ import {
   composerRequiresModifier,
   composerSubmissionIntentForKey,
   composerStateAtPromptEnd,
+  detectClosedEmojiShortcode,
   detectComposerTrigger,
   expandCollapsedComposerCursor,
   formatAssistantCitationForComposer,
@@ -131,6 +132,14 @@ import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
+import {
+  emojiForShortcode,
+  type EmojiEntry,
+  loadEmojiIndex,
+  loadedEmojiIndex,
+  readEmojiUsage,
+  recordEmojiUse,
+} from "./composerEmoji";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 import {
   type QueuedAttachmentContextBinding,
@@ -1322,7 +1331,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
   });
 
-  const composerMenuOpen = Boolean(composerTrigger);
+  // An emoji query shows a menu only while something matches; others show their empty state.
+  const composerMenuOpen =
+    composerTrigger !== null && (composerTrigger.kind !== "emoji" || composerMenuItems.length > 0);
   const composerMenuSearchKey = composerTrigger
     ? `${composerSuggestionListId}:${composerTrigger.kind}:${composerTrigger.query.trim().toLowerCase()}`
     : null;
@@ -1953,7 +1964,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setComposerCursor(nextCursor);
     updateTrigger(trigger);
   };
-  const onPromptChangeStable = useStableCallback(onPromptChange);
 
   const applyPromptReplacement = (
     rangeStart: number,
@@ -2032,6 +2042,42 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return true;
   };
   const applyPromptReplacementStable = useStableCallback(applyPromptReplacement);
+
+  /** Typing the closing colon of a known `:shortcode:` swaps it for the emoji. */
+  const completeClosedEmojiShortcode = (
+    previousPrompt: string,
+    nextPrompt: string,
+    expandedCursor: number,
+  ) => {
+    if (isLiteralPendingAnswer) return;
+    const typedColon =
+      nextPrompt[expandedCursor - 1] === ":" &&
+      previousPrompt === nextPrompt.slice(0, expandedCursor - 1) + nextPrompt.slice(expandedCursor);
+    if (!typedColon) return;
+    const closed = detectClosedEmojiShortcode(nextPrompt, expandedCursor);
+    if (!closed) return;
+    const complete = (index: ReadonlyArray<EmojiEntry>) => {
+      // A first shortcode can close before the data arrives; any edit since then wins.
+      if (promptRef.current !== nextPrompt) return;
+      const emoji = emojiForShortcode(index, closed.shortcode, readEmojiUsage());
+      if (!emoji) return;
+      const applied = applyPromptReplacement(closed.rangeStart, closed.rangeEnd, emoji, {
+        expectedText: nextPrompt.slice(closed.rangeStart, closed.rangeEnd),
+      });
+      if (applied) recordEmojiUse(emoji);
+    };
+    const index = loadedEmojiIndex();
+    if (index) complete(index);
+    else loadEmojiIndex().then(complete, () => {});
+  };
+  const onPromptChangeStable = useStableCallback((...args: Parameters<typeof onPromptChange>) => {
+    const [nextPrompt, , expandedCursor, , , textChanged, fromHistory] = args;
+    const previousPrompt = promptRef.current;
+    onPromptChange(...args);
+    if (textChanged && !fromHistory) {
+      completeClosedEmojiShortcode(previousPrompt, nextPrompt, expandedCursor);
+    }
+  });
 
   const readComposerSnapshot = (): {
     value: string;
@@ -2245,6 +2291,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
       });
       if (applied) {
+        setComposerHighlightedItemId(null);
+      }
+      return;
+    }
+    if (item.type === "emoji") {
+      if (trigger.kind !== "emoji") return;
+      const replacement = `${item.emoji} `;
+      const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+        snapshot.value,
+        trigger.rangeEnd,
+        replacement,
+      );
+      const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
+        expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+      });
+      if (applied) {
+        recordEmojiUse(item.emoji);
         setComposerHighlightedItemId(null);
       }
       return;

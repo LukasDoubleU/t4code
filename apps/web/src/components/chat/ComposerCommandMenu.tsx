@@ -95,6 +95,13 @@ export type ComposerCommandItem =
     }
   | {
       id: string;
+      type: "emoji";
+      emoji: string;
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
       type: "model";
       instanceId: ProviderInstanceId;
       model: string;
@@ -358,6 +365,11 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           iconClassName="size-4"
         />
       ) : null}
+      {props.item.type === "emoji" ? (
+        <span aria-hidden="true" className="w-4 shrink-0 text-center text-base leading-none">
+          {props.item.emoji}
+        </span>
+      ) : null}
       {pullRequestPresentation ? (
         <pullRequestPresentation.Icon
           role="img"
@@ -411,6 +423,7 @@ const LISTBOX_LABEL_BY_TRIGGER: Record<ComposerTriggerKind, string> = {
   "pull-request": msg("Pull requests"),
   "slash-command": msg("Commands"),
   skill: msg("Skills"),
+  emoji: msg("Emoji"),
 };
 
 const SKILL_SOURCE_ICON_BY_KIND: Record<ProviderSkillSourceKind, LucideIcon> = {

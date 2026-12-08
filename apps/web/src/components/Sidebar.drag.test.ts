@@ -269,8 +269,8 @@ describe("sidebar drag projection", () => {
     ];
     const moved = preview({ items, settledOrder: [], settledExpanded: true }, "a1", "p1");
     // a1 takes p1's place as a 28px expert row, and c1 stays right under it, above p1.
-    expect(moved.get("c1")).toEqual({ ...stationary, y: 101 + 28 + 1 - 214 });
-    expect(moved.get("p1")).toEqual({ ...stationary, y: 130 + 36 + 1 - 101 });
+    expect(moved.get("c1")).toEqual({ ...stationary, y: 124 + 28 + 1 - 260 });
+    expect(moved.get("p1")).toEqual({ ...stationary, y: 153 + 36 + 1 - 124 });
   });
 
   it("keeps the pinned header above the gap when a lower pin moves to the top", () => {
@@ -311,10 +311,10 @@ describe("sidebar drag projection", () => {
     },
   );
 
-  // No card is measured here, so the arriving card takes the default 70.
+  // No card is measured here, so the arriving card takes the default 70; the placeholder took no space.
   it.each([
-    ["p", -29, 41],
-    ["s", 0, 70],
+    ["p", -29, 42],
+    ["s", 0, 71],
   ] as const)(
     "replaces the empty Active target when %s enters",
     (active, dividerOffset, settledOffset) => {
@@ -478,14 +478,17 @@ describe("sidebar drag projection", () => {
       expect(result.get(sidebarMarkerId("pinned-divider"))?.y).toBe(29);
     });
 
-    it("takes the header's measured height instead of the drag label's", () => {
+    it("takes the header's measured height and gap instead of a boundary's", () => {
       const strategy = createSidebarSortingStrategy(input);
       const args = layout(items, "a2", "a1");
+      // With pins the header is a 32px row followed by the list's gap, not a 24px boundary.
       const rects = args.rects.map((rect, index) =>
-        index === 0 ? { ...rect, height: 32, bottom: rect.top + 32 } : rect,
+        index === 0
+          ? { ...rect, height: 32, bottom: rect.top + 32 }
+          : { ...rect, top: rect.top + 9, bottom: rect.bottom + 9 },
       );
-      // The header is 32 tall in place of the zero-height boundary below it.
-      expect(strategy({ ...args, rects, index: 1 })?.y).toBe(32);
+      expect(strategy({ ...args, rects, index: 1 })?.y).toBe(0);
+      expect(strategy({ ...args, rects, index: 2 })?.y).toBe(83);
     });
   });
 

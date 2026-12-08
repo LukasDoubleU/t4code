@@ -1122,7 +1122,7 @@ const make = Effect.gen(function* () {
     const settingsFileTrusted = Option.isNone(parseFailure);
     // Not written here: repeating the switch is harmless, and the next save keeps the marker.
     settings = switchIdleCompactionDefault(settings, managed.defaults.idleCompaction !== undefined);
-    const providerHistory = yield* sql<{
+    const readProviderHistory = sql<{
       readonly providerName: string;
       readonly providerInstanceId: string | null;
     }>`
@@ -1177,7 +1177,7 @@ const make = Effect.gen(function* () {
       normalizeProviderInstances(
         legacyProviders === undefined
           ? settings
-          : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory),
+          : migrateLegacyProviderSettings(settings, legacyProviders, yield* readProviderHistory),
       ),
     );
     const folded = settingsFileTrusted

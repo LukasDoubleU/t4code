@@ -69,8 +69,8 @@ export function AssistantSelectionReactions(props: {
         render={
           <Button
             type="button"
-            size="icon-xs"
-            variant="glass"
+            size="icon-sm"
+            variant="ghost"
             disabled={props.disabled}
             aria-label={action.label}
             onClick={() => {

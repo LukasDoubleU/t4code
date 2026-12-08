@@ -4,7 +4,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
-import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
+import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
 import { requestThreadIcon } from "../components/ThreadIconDialog";
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
 import {

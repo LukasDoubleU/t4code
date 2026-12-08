@@ -3,6 +3,10 @@ import {
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
 import {
+  resolveThreadListStatus,
+  type ThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+import {
   threadLatestRunIsBackground,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
@@ -10,7 +14,6 @@ import {
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
-import { resolveSidebarThreadStatus, type SidebarThreadStatus } from "./Sidebar.logic";
 
 export type ThreadNotificationKind = "input" | "completion";
 
@@ -28,7 +31,7 @@ export interface ThreadNotificationObservation {
 }
 
 export interface ThreadNotificationState extends ThreadNotificationObservation {
-  readonly status: SidebarThreadStatus;
+  readonly status: ThreadListStatus;
   /** The thread's agent asked for the user with Needs you, while its status does not. */
   readonly needsYou: boolean;
   /** The run was stopped, or the user didn't start it: only its questions and failures notify. */
@@ -36,7 +39,7 @@ export interface ThreadNotificationState extends ThreadNotificationObservation {
 }
 
 export function observeThreadNotification(thread: EnvironmentThreadShell): ThreadNotificationState {
-  let status = resolveSidebarThreadStatus(thread);
+  let status = resolveThreadListStatus(thread);
   if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
   const statusNeedsUser =
     status === "input" ||

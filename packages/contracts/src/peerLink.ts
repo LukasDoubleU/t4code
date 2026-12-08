@@ -319,3 +319,15 @@ export const PeerLinkKeybindingsCopyResult = Schema.Struct({
   backupPath: Schema.NullOr(Schema.String),
 });
 export type PeerLinkKeybindingsCopyResult = typeof PeerLinkKeybindingsCopyResult.Type;
+/**
+ * Moving a thread to a linked environment failed or was refused. The message
+ * says why and what to do; the move itself, when one started, records it too.
+ */
+export class ThreadHandoffError extends Schema.TaggedError<ThreadHandoffError>()(
+  "ThreadHandoffError",
+  {
+    reason: Schema.Literals(["not_found", "refused", "failed", "project_required"]),
+    message: Schema.String,
+    cause: Schema.optionalKey(Schema.Defect()),
+  },
+) {}

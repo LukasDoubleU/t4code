@@ -47,7 +47,7 @@ export function ThreadCatchUpControls(props: { readonly threadRef: ScopedThreadR
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={gt("Catch me up")}
+            aria-label={gt`Catch me up`}
             onClick={() => requestThreadCatchUpAction("catch-up", threadKey)}
           />
         }
@@ -112,7 +112,7 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
         surface="glass"
         controlAlignment="first-line"
         role="region"
-        aria-label={gt("Catch me up")}
+        aria-label={gt`Catch me up`}
       >
         <NewspaperIcon />
         <AlertTitle>
@@ -132,7 +132,7 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
                 <dt className="text-muted-foreground text-xs">
                   <T>Needs you</T>
                 </dt>
-                <dd>{brief.needsYou ?? gt("Nothing needs you right now.")}</dd>
+                <dd>{brief.needsYou ?? gt`Nothing needs you right now.`}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground text-xs">
@@ -140,7 +140,7 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
                 </dt>
                 <dd>
                   {brief.happened.length === 0 ? (
-                    gt("Nothing new.")
+                    gt`Nothing new.`
                   ) : (
                     <ul className="list-disc ps-4">
                       {brief.happened.map((line) => (
@@ -186,7 +186,7 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={gt("Dismiss brief")}
+            aria-label={gt`Dismiss brief`}
             onClick={() => closeThreadCatchUp(registry, threadKey)}
           >
             <XIcon />

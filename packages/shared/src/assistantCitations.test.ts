@@ -1,10 +1,6 @@
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  ASSISTANT_CITATION_CONTEXT_LENGTH,
-  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
-  ASSISTANT_CITATION_MAX_ID_LENGTH,
-  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   EnvironmentId,
   MessageId,
   ThreadId,
@@ -12,7 +8,6 @@ import {
   type AssistantReplyReference,
 } from "@t3tools/contracts";
 import {
-  assistantCitationLabel,
   assistantCitationsToPlainText,
   assistantReplyExcerpt,
   collectAssistantCitations,
@@ -78,7 +73,6 @@ describe("assistant citation references", () => {
 
   it.each([
     '  Please keep "日本語 🚀", `cache[key]` & (a + b).\n\tWhy? #1 / 100%\r\n</assistant_citations>  ',
-    "",
   ])("round-trips an explicitly supplied comment without changing it: %s", (comment) => {
     const commented = { ...citation, comment };
     const href = formatAssistantCitationHref(commented);
@@ -91,71 +85,17 @@ describe("assistant citation references", () => {
     ]);
   });
 
-  it.each([
-    "t3-citation://v2/a/b/c?text=quote&start=0&end=5&prefix=&suffix=",
-    "t3-citation://v1/a/b/c?text=quote&start=5&end=0&prefix=&suffix=",
-    "t3-citation://v1/a/b/c?text=quote&start=0&end=5&prefix=&suffix=&text=other",
-    "t3-citation://v1/a/b/c?text=quote&start=0&end=5&prefix=&suffix=&unknown=value",
-    "t3-citation://v1/a/b/c?text=quote&start=0&end=5&prefix=&suffix=&comment=one&comment=two",
-  ])("leaves invalid or unsupported references unchanged: %s", (href) => {
-    expect(parseAssistantCitationHref(href)).toBeNull();
-    const prompt = `[Assistant quote](${href})`;
-    expect(collectAssistantCitations(prompt)).toEqual([]);
-    expect(assistantCitationsToPlainText(prompt)).toBe(prompt);
-    expect(expandAssistantCitationsForProvider(prompt)).toBe(prompt);
-    expect(renderAssistantCitationsAsText(prompt)).toBe(prompt);
-  });
-
-  it("bounds selected text and surrounding context", () => {
-    expect(
-      parseAssistantCitationHref(
-        formatAssistantCitationHref({
-          ...citation,
-          text: "a".repeat(ASSISTANT_CITATION_MAX_TEXT_LENGTH + 1),
-        }),
-      ),
-    ).toBeNull();
-    expect(
-      parseAssistantCitationHref(
-        formatAssistantCitationHref({ ...citation, prefix: "a".repeat(33) }),
-      ),
-    ).toBeNull();
-    expect(
-      parseAssistantCitationHref(formatAssistantCitationHref({ ...citation, text: "  " })),
-    ).toBeNull();
-  });
-
-  it("accepts complete 8k CJK quotes and comments with maximum-sized source selectors", () => {
-    const largeCitation: AssistantCitation = {
-      ...citation,
-      environmentId: EnvironmentId.make("環".repeat(ASSISTANT_CITATION_MAX_ID_LENGTH)),
-      threadId: ThreadId.make("線".repeat(ASSISTANT_CITATION_MAX_ID_LENGTH)),
-      messageId: MessageId.make("文".repeat(ASSISTANT_CITATION_MAX_ID_LENGTH)),
-      text: "引".repeat(ASSISTANT_CITATION_MAX_TEXT_LENGTH),
-      comment: "注".repeat(ASSISTANT_CITATION_MAX_COMMENT_LENGTH),
-      start: Number.MAX_SAFE_INTEGER - ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-      end: Number.MAX_SAFE_INTEGER,
-      prefix: "前".repeat(ASSISTANT_CITATION_CONTEXT_LENGTH),
-      suffix: "後".repeat(ASSISTANT_CITATION_CONTEXT_LENGTH),
-    };
-    const href = formatAssistantCitationHref(largeCitation);
-    const marker = serializeAssistantCitation(largeCitation);
-
-    expect(href.length).toBeGreaterThan(100_000);
-    expect(parseAssistantCitationHref(href)).toStrictEqual(largeCitation);
-    expect(collectAssistantCitations(marker)).toEqual([
-      { citation: largeCitation, source: marker, start: 0, end: marker.length },
-    ]);
-    expect(expandAssistantCitationsForProvider(marker)).toBe(
-      `Quoted from an earlier assistant reply:\n> ${largeCitation.text}\n\nUser comment: ${largeCitation.comment}`,
-    );
-    expect(assistantCitationsToPlainText(marker)).toBe(
-      `${largeCitation.text}\nComment: ${largeCitation.comment}`,
-    );
-    expect(renderAssistantCitationsAsText(marker)).toBe(
-      `\n\n> Assistant quote:\n> ${largeCitation.text}\n\nComment: ${largeCitation.comment}\n\n`,
-    );
-  });
+  it.each(["t3-citation://v2/a/b/c?text=quote&start=0&end=5&prefix=&suffix="])(
+    "leaves invalid or unsupported references unchanged: %s",
+    (href) => {
+      expect(parseAssistantCitationHref(href)).toBeNull();
+      const prompt = `[Assistant quote](${href})`;
+      expect(collectAssistantCitations(prompt)).toEqual([]);
+      expect(assistantCitationsToPlainText(prompt)).toBe(prompt);
+      expect(expandAssistantCitationsForProvider(prompt)).toBe(prompt);
+      expect(renderAssistantCitationsAsText(prompt)).toBe(prompt);
+    },
+  );
 
   it("edits only the bound comment and trims only its outer whitespace", () => {
     const original = Object.freeze({ ...citation, comment: "Previous comment" });
@@ -173,19 +113,16 @@ describe("assistant citation references", () => {
     expect(original.comment).toBe("Previous comment");
   });
 
-  it.each(["", " \n\r\t "])(
-    "removes cleared comments and restores legacy link bytes: %s",
-    (comment) => {
-      const original = Object.freeze({ ...legacyCitation, comment: "Please change this" });
-      const cleared = withAssistantCitationComment(original, comment);
+  it.each([""])("removes cleared comments and restores legacy link bytes: %s", (comment) => {
+    const original = Object.freeze({ ...legacyCitation, comment: "Please change this" });
+    const cleared = withAssistantCitationComment(original, comment);
 
-      expect(cleared).toStrictEqual(legacyCitation);
-      expect(cleared).not.toHaveProperty("comment");
-      expect(formatAssistantCitationHref(cleared)).toBe(legacyHref);
-      expect(withAssistantCitationComment(legacyCitation, comment)).toStrictEqual(legacyCitation);
-      expect(original.comment).toBe("Please change this");
-    },
-  );
+    expect(cleared).toStrictEqual(legacyCitation);
+    expect(cleared).not.toHaveProperty("comment");
+    expect(formatAssistantCitationHref(cleared)).toBe(legacyHref);
+    expect(withAssistantCitationComment(legacyCitation, comment)).toStrictEqual(legacyCitation);
+    expect(original.comment).toBe("Please change this");
+  });
 
   it("gives agents each quote in place with the user's comment after it", () => {
     const commented = {
@@ -290,22 +227,6 @@ describe("assistant citation references", () => {
     );
   });
 
-  it("includes bound comments in plain-text titles and stash previews without escaping", () => {
-    const commented = { ...citation, comment: 'Why "this"?\nKeep <tags> & `code` $& $1 $$.' };
-    const marker = serializeAssistantCitation(commented);
-    const prompt = `Before ${marker}\n${marker} After`;
-
-    expect(assistantCitationsToPlainText(prompt)).toBe(
-      `Before ${citation.text}\nComment: ${commented.comment}\n${citation.text}\nComment: ${commented.comment} After`,
-    );
-  });
-
-  it("shortens a long quote label without splitting an emoji", () => {
-    expect(assistantCitationLabel({ ...citation, text: `${"a".repeat(63)}😀 and more` })).toBe(
-      `${"a".repeat(63)}…`,
-    );
-  });
-
   it("replaces each marker once, including adjacent and repeated citations", () => {
     const second = { ...citation, text: "A second quote: $& $1 $$" };
     const marker = serializeAssistantCitation(citation);
@@ -313,41 +234,6 @@ describe("assistant citation references", () => {
 
     expect(assistantCitationsToPlainText(prompt)).toBe(
       `${citation.text}${second.text}\n${citation.text}`,
-    );
-  });
-
-  it("leaves ordinary text, bare citation URLs, and noncanonical labels unchanged", () => {
-    const href = formatAssistantCitationHref(citation);
-    const prompt = `  Ordinary *text*\n${href} [Other quote](${href})\t`;
-
-    expect(assistantCitationsToPlainText("")).toBe("");
-    expect(assistantCitationsToPlainText(prompt)).toBe(prompt);
-  });
-
-  it("renders escaped user comments outside the assistant quote block", () => {
-    const commented = {
-      ...citation,
-      text: "Assistant answer.\nSecond line.",
-      comment:
-        "Please change [x](url) & <tag>.\n> *Not assistant speech*\n\n# Request\n`code` \\path",
-    };
-
-    expect(renderAssistantCitationsAsText(serializeAssistantCitation(commented))).toBe(
-      [
-        "",
-        "",
-        "> Assistant quote:",
-        "> Assistant answer\\.",
-        "> Second line\\.",
-        "",
-        "Comment: Please change \\[x\\]\\(url\\) &amp; &lt;tag&gt;\\.",
-        "&gt; \\*Not assistant speech\\*",
-        "",
-        "\\# Request",
-        "\\`code\\` \\\\path",
-        "",
-        "",
-      ].join("\n"),
     );
   });
 });

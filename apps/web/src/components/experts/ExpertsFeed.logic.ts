@@ -3,6 +3,7 @@ import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import type {
   EnvironmentId,
@@ -10,7 +11,7 @@ import type {
   ServerConfig,
 } from "@t3tools/contracts";
 
-import { filterSidebarV2VisibleThreads, resolveSidebarThreadSection } from "../Sidebar.logic";
+import { resolveSidebarThreadSection } from "../Sidebar.logic";
 
 export function expertKey(thread: Pick<EnvironmentThreadShell, "environmentId" | "id">): string {
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
@@ -24,18 +25,18 @@ export function selectFeedExperts<T extends EnvironmentThreadShell>(input: {
   readonly now?: string;
 }): T[] {
   const now = input.now ?? new Date().toISOString();
-  return filterSidebarV2VisibleThreads(input.threads, null, input.delegatedUnderParent).filter(
-    (thread) => {
-      const capabilities = input.serverConfigs.get(thread.environmentId)?.environment.capabilities;
-      return (
-        resolveSidebarThreadSection({
-          snoozed: capabilities?.threadSnooze === true && effectiveSnoozed(thread, { now }),
-          settled: capabilities?.threadSettlement === true && thread.settledOverride === "settled",
-          pinned: thread.pinnedAt != null,
-        }) === "pinned"
-      );
-    },
-  );
+  return filterVisibleThreadListThreads(input.threads, {
+    delegatedUnderParent: input.delegatedUnderParent,
+  }).filter((thread) => {
+    const capabilities = input.serverConfigs.get(thread.environmentId)?.environment.capabilities;
+    return (
+      resolveSidebarThreadSection({
+        snoozed: capabilities?.threadSnooze === true && effectiveSnoozed(thread, { now }),
+        settled: capabilities?.threadSettlement === true && thread.settledOverride === "settled",
+        pinned: thread.pinnedAt != null,
+      }) === "pinned"
+    );
+  });
 }
 
 /**

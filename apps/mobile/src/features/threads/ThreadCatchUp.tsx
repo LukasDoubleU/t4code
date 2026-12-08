@@ -60,7 +60,7 @@ export function threadCatchUpAppBarMenu(
   resolve: MessageResolver = resolveMessage,
 ): AppBarMenu {
   return {
-    title: resolve(msg("Catch up", { $context: "menu title, summarizes a thread" })),
+    title: resolve(msg({ context: "menu title, summarizes a thread" })`Catch up`),
     icon: "doc.text",
     items: [
       ...(header.catchUpAvailable
@@ -143,7 +143,7 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={gt("Dismiss brief")}
+            accessibilityLabel={gt`Dismiss brief`}
             hitSlop={10}
             onPress={() => closeThreadCatchUp(registry, threadKey)}
           >
@@ -161,16 +161,16 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
           ) : null
         ) : (
           <>
-            <BriefPart label={gt("Needs you")}>
-              {brief.needsYou ?? gt("Nothing needs you right now.")}
+            <BriefPart label={gt`Needs you`}>
+              {brief.needsYou ?? gt`Nothing needs you right now.`}
             </BriefPart>
-            <BriefPart label={gt("What happened")}>
+            <BriefPart label={gt`What happened`}>
               {brief.happened.length === 0
-                ? gt("Nothing new.")
+                ? gt`Nothing new.`
                 : brief.happened.map((line) => `• ${line}`).join("\n")}
             </BriefPart>
             {brief.next.length > 0 ? (
-              <BriefPart label={gt("What's next")}>{brief.next}</BriefPart>
+              <BriefPart label={gt`What's next`}>{brief.next}</BriefPart>
             ) : null}
           </>
         )}
@@ -183,13 +183,13 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
             <Text className="font-sans text-xs text-foreground-muted">
               <T>New activity since this brief.</T>
             </Text>
-            <Button label={gt("Refresh")} tone="text" onPress={() => request()} />
+            <Button label={gt`Refresh`} tone="text" onPress={() => request()} />
           </View>
         ) : null}
         {state.error !== null && !state.loading ? (
           <View className="flex-row flex-wrap items-center gap-2.5">
             <Text className="font-sans text-xs text-warning-foreground">{state.error}</Text>
-            <Button label={gt("Retry")} tone="text" onPress={() => request()} />
+            <Button label={gt`Retry`} tone="text" onPress={() => request()} />
           </View>
         ) : null}
       </View>

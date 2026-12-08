@@ -111,8 +111,8 @@ export function useNativeProjectFolderPicker() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not add WSL project"),
-          description: gt("Start the matching WSL backend, then choose the folder again."),
+          title: gt`Could not add WSL project`,
+          description: gt`Start the matching WSL backend, then choose the folder again.`,
         }),
       );
       return null;

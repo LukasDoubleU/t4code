@@ -49,9 +49,13 @@ const ACTIVE_RUN_STATUSES: ReadonlySet<OrchestrationV2Run["status"]> = new Set([
   "waiting",
 ]);
 
-/** Mirrors the shell's `latestUserAuthoredMessageAt`: wakes and agent messages also use the user role. */
-function isUserAuthoredMessage(message: Pick<CatchUpMessage, "role" | "createdBy">) {
-  return message.role === "user" && message.createdBy === "user";
+/** Mirrors the shell's `latestUserAuthoredMessageAt`: wakes, agent messages and scheduled prompts also use the user role. */
+function isUserAuthoredMessage(
+  message: Pick<CatchUpMessage, "role" | "createdBy" | "scheduledTaskId">,
+) {
+  return (
+    message.role === "user" && message.createdBy === "user" && message.scheduledTaskId === undefined
+  );
 }
 
 /**
@@ -59,7 +63,9 @@ function isUserAuthoredMessage(message: Pick<CatchUpMessage, "role" | "createdBy
  * Null reads the whole thread.
  */
 export function catchUpStart(input: {
-  readonly messages: ReadonlyArray<Pick<CatchUpMessage, "role" | "createdBy" | "createdAt">>;
+  readonly messages: ReadonlyArray<
+    Pick<CatchUpMessage, "role" | "createdBy" | "createdAt" | "scheduledTaskId">
+  >;
   readonly lastVisitedAt: DateTime.Utc | null;
 }): DateTime.Utc | null {
   let latestOwn: DateTime.Utc | null = null;

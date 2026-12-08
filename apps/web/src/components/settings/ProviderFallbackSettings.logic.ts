@@ -99,7 +99,7 @@ export function describeStatus(
   switch (status.state) {
     case "ready":
       return {
-        label: resolve(msg("Ready", { $context: "provider status, available to use" })),
+        label: resolve(msg({ context: "provider status, available to use" })`Ready`),
         tone: "success",
         detail: null,
       };
@@ -108,7 +108,7 @@ export function describeStatus(
         label:
           time === null
             ? resolve(msg("Cooling down"))
-            : resolve(msg("Cooling down until {time}", { time })),
+            : resolve(msg`Cooling down until ${{ time }}`),
         tone: "warning",
         detail: status.reason,
       };
@@ -119,19 +119,19 @@ export function describeStatus(
         label:
           time === null
             ? resolve(msg("Budget used up"))
-            : resolve(msg("Budget used up until {time}", { time })),
+            : resolve(msg`Budget used up until ${{ time }}`),
         tone: "warning",
         detail: null,
       };
     case "unavailable":
       return {
-        label: resolve(msg("Unavailable", { $context: "provider status" })),
+        label: resolve(msg({ context: "provider status" })`Unavailable`),
         tone: "secondary",
         detail: resolve(msg("The provider is off, missing, or not enabled for this project.")),
       };
     case "refused":
       return {
-        label: resolve(msg("Refused", { $context: "provider status, key was rejected" })),
+        label: resolve(msg({ context: "provider status, key was rejected" })`Refused`),
         tone: "error",
         detail: status.reason,
       };
@@ -148,12 +148,8 @@ export function describeBudget(
   const monthly = formatUsd(monthlyUsd);
   if (reservedUsd > 0) {
     return resolve(
-      msg("{spent} (+{reserved} reserved) of {monthly} this month", {
-        spent,
-        reserved: formatUsd(reservedUsd),
-        monthly,
-      }),
+      msg`${{ spent }} (+${{ reserved: formatUsd(reservedUsd) }} reserved) of ${{ monthly }} this month`,
     );
   }
-  return resolve(msg("{spent} of {monthly} this month", { spent, monthly }));
+  return resolve(msg`${{ spent }} of ${{ monthly }} this month`);
 }

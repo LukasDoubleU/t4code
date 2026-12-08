@@ -47,12 +47,12 @@ export function AssistantSelectionReactions(props: {
     readonly run: () => Promise<void>;
   }> = [
     {
-      label: gt("React 👍 to this passage (no reply)"),
+      label: gt`React 👍 to this passage (no reply)`,
       icon: <ThumbsUpIcon aria-hidden="true" />,
       run: () => props.reactions.react(props.reply, "👍", true, passage),
     },
     {
-      label: gt("React 👎 to this passage (no reply)"),
+      label: gt`React 👎 to this passage (no reply)`,
       icon: <ThumbsDownIcon aria-hidden="true" />,
       run: () => props.reactions.react(props.reply, "👎", true, passage),
     },

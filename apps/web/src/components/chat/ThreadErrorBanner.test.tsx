@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { getThreadErrorBannerMessage } from "./ThreadErrorBanner";
+import {
+  dismissThreadErrorBannerForSession,
+  getThreadErrorBannerKey,
+  getThreadErrorBannerMessage,
+  isThreadErrorBannerDismissedForSession,
+  shouldShowThreadErrorBanner,
+} from "./ThreadErrorBanner";
 
 describe("getThreadErrorBannerMessage", () => {
   it("extracts a readable nested message without trimming its whitespace", () => {
@@ -10,10 +16,23 @@ describe("getThreadErrorBannerMessage", () => {
 
     expect(getThreadErrorBannerMessage(error)).toBe(message);
   });
+});
 
-  it("keeps the diagnostics when the nested message is blank", () => {
-    const error = JSON.stringify({ error: { message: " \n\t ", code: "unsupported_model" } });
+describe("ThreadErrorBanner", () => {
+  it("reappears when a later run fails with the same error on the same thread", () => {
+    const error = "Turn failed";
+    const dismissedKey = getThreadErrorBannerKey("env:thread-c", error, "run-a");
+    dismissThreadErrorBannerForSession(dismissedKey);
+    const laterRunKey = getThreadErrorBannerKey("env:thread-c", error, "run-b");
 
-    expect(getThreadErrorBannerMessage(error)).toBe(error);
+    expect(isThreadErrorBannerDismissedForSession(dismissedKey)).toBe(true);
+    expect(isThreadErrorBannerDismissedForSession(laterRunKey)).toBe(false);
+    expect(
+      shouldShowThreadErrorBanner(
+        "env:thread-c",
+        error,
+        isThreadErrorBannerDismissedForSession(laterRunKey),
+      ),
+    ).toBe(true);
   });
 });

@@ -22,6 +22,7 @@ import {
   serializeAssistantReplyReference,
 } from "@t3tools/shared/assistantCitations";
 import * as DateTime from "effect/DateTime";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -86,7 +87,7 @@ const adapter = {
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerOrchestrator = Layer.mergeAll(
   layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(layerDatabase)),
   EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "message-reactions" },
@@ -212,7 +213,10 @@ it.effect("rejects a reaction on anything but a finished assistant reply", () =>
 const storageCases = [
   {
     storage: "sqlite",
-    storeLayer: ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
+    storeLayer: ProjectionStore.layer.pipe(
+      Layer.provide(NodeCrypto.layerDigest),
+      Layer.provideMerge(SqlitePersistence.layerMemory),
+    ),
   },
 ] as const;
 

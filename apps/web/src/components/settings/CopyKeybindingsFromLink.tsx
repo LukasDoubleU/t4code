@@ -4,7 +4,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, PeerLinkKeybindingsPreview } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, part, plural, useGT } from "gt-react";
 import { CopyIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -108,19 +108,26 @@ export function CopyKeybindingsFromLink({
       const { copied, skipped, backupPath, label } = result.value;
       toastManager.add({
         type: "success",
-        title: gt("Copied keybindings from {label}", { label }),
+        title: gt`Copied keybindings from ${{ label }}`,
         description: [
-          gt("{copied, plural, one {# keybinding copied.} other {# keybindings copied.}}", {
-            copied,
-          }),
+          gt`${plural(
+            { count: copied },
+            {
+              one: part`${{ count: copied }} keybinding copied.`,
+              other: part`${{ count: copied }} keybindings copied.`,
+            },
+          )}`,
           skipped > 0
-            ? gt(
-                "{skipped, plural, one {# skipped: its command is unknown to this version.} other {# skipped: their commands are unknown to this version.}}",
-                { skipped },
-              )
+            ? gt`${plural(
+                { count: skipped },
+                {
+                  one: part`${{ count: skipped }} skipped: its command is unknown to this version.`,
+                  other: part`${{ count: skipped }} skipped: their commands are unknown to this version.`,
+                },
+              )}`
             : null,
           backupPath !== null
-            ? gt("To undo, restore the previous file from {path}.", { path: backupPath })
+            ? gt`To undo, restore the previous file from ${{ path: backupPath }}.`
             : null,
         ]
           .filter((line) => line !== null)
@@ -131,7 +138,7 @@ export function CopyKeybindingsFromLink({
     } else if (!isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
-        title: gt("Could not copy keybindings"),
+        title: gt`Could not copy keybindings`,
         description: failureMessage(result),
       });
     }
@@ -180,7 +187,7 @@ export function CopyKeybindingsFromLink({
                       <SelectValue>
                         {(value: string | null) =>
                           machines.find((machine) => machine.id === value)?.label ??
-                          gt("Choose a machine")
+                          gt`Choose a machine`
                         }
                       </SelectValue>
                     </SelectTrigger>
@@ -206,20 +213,24 @@ export function CopyKeybindingsFromLink({
                 <div className="space-y-2 text-sm">
                   <p>
                     {preview.differing === 0
-                      ? gt("This machine already has the same keybindings as {label}.", {
-                          label: preview.label,
-                        })
-                      : gt(
-                          "{differing, plural, one {# keybinding differs from {label}.} other {# keybindings differ from {label}.}}",
-                          { differing: preview.differing, label: preview.label },
-                        )}
+                      ? gt`This machine already has the same keybindings as ${{ label: preview.label }}.`
+                      : gt`${plural(
+                          { count: preview.differing },
+                          {
+                            one: part`${{ count: preview.differing }} keybinding differs from ${{ label: preview.label }}.`,
+                            other: part`${{ count: preview.differing }} keybindings differ from ${{ label: preview.label }}.`,
+                          },
+                        )}`}
                   </p>
                   {preview.skipped > 0 ? (
                     <p className="text-muted-foreground">
-                      {gt(
-                        "{skipped, plural, one {# keybinding there is for a command this version does not know. It is skipped.} other {# keybindings there are for commands this version does not know. They are skipped.}}",
-                        { skipped: preview.skipped },
-                      )}
+                      {gt`${plural(
+                        { count: preview.skipped },
+                        {
+                          one: part`${{ count: preview.skipped }} keybinding there is for a command this version does not know. It is skipped.`,
+                          other: part`${{ count: preview.skipped }} keybindings there are for commands this version does not know. They are skipped.`,
+                        },
+                      )}`}
                     </p>
                   ) : null}
                   {preview.differing > 0 ? (
@@ -241,10 +252,10 @@ export function CopyKeybindingsFromLink({
               onClick={() => void copy()}
             >
               {copying
-                ? gt("Copying…")
+                ? gt`Copying…`
                 : preview === null
-                  ? gt("Replace keybindings")
-                  : gt("Replace with {label}''s", { label: preview.label })}
+                  ? gt`Replace keybindings`
+                  : gt`Replace with ${{ label: preview.label }}'s`}
             </Button>
           </DialogFooter>
         </DialogPopup>

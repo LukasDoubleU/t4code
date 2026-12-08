@@ -92,6 +92,22 @@ in a new thread's model picker to add or remove them. A regular click returns to
 single model. Choose a base branch and send. Each selection starts a separate thread
 and worktree while you stay in the new thread composer. This requires a Git project.
 
+## Move a thread on the same machine
+
+Choose **More → Move to project…** from an idle thread's menu, or **Move to project…** from
+the command palette. The thread keeps its conversation and link. The next message runs in the
+destination project folder. Files stay in the folder where you left them.
+
+If a turn fails because its workspace folder is missing, T3 Code pauses sending and
+shows recovery options at the end of the conversation. If you restore the folder
+yourself, use **Check again** to send again.
+
+- **Change project folder** opens the folder picker on the thread's machine. Threads
+  that use the project folder pick up the new path. For a thread in a missing
+  worktree, **Choose folder** changes that thread's workspace.
+- **Continue without project** moves only this thread to an empty folder managed by
+  T3 Code. Use **Move to project…** when you want to attach it to a project again.
+
 ## The thread menu
 
 Right-click a thread in the sidebar, or click its title in the header, to open its menu. On web
@@ -319,7 +335,8 @@ on, it orders an ungrouped list by itself.
 **Group** puts active threads in folders: one per **Project** (see below), one per **Machine**
 starting with your current machine, or one per **Status** in the order above. A machine or status
 folder appears only while it holds threads, and threads move between folders as their status
-changes. Threads inside a folder follow the sort. Click a folder to open or close it. Pinned threads
+changes. Threads inside a folder follow the sort. An open folder lists its first six threads;
+**Show more** lists the rest and **Show less** folds them again. Click a folder to open or close it. Pinned threads
 stay above the folders, and snoozed and settled threads keep their sections below them. Grouped
 threads cannot be dragged, and the Working section is off. **None** returns to one list.
 
@@ -403,6 +420,8 @@ On web and desktop, press a thread's **Settle** button and drag up or down to
 settle every thread in that section between it and the one you release on.
 The **Un-settle** and **Wake** buttons work the same way in their sections.
 Press `Escape` while dragging to cancel.
+
+![Dragging down from one thread's Settle button selects the threads below it; releasing settles all of them and the Settled count goes up](./images/drag-to-settle.webp)
 
 By default, environments settle inactive threads after seven days and settle
 threads whose pull request merged. A closed pull request can also settle an idle
@@ -559,6 +578,8 @@ with **Connect to interact**.
 
 Other thread links open in the main view as before.
 
+![The right panel, highlighted, open beside a thread. Its + button opens a new tab: Browser, Terminal, Files, Diff, Pull request, Linked items, Device, or Side chat](./images/right-panel.webp)
+
 On mobile these threads open in the inspector on layouts that have one, where
 Maximize fills the screen, and full screen everywhere else.
 
@@ -604,7 +625,8 @@ selected, the options apply to every connected environment, and the mobile app u
 Choose **Snooze → Custom…** from a thread's menu to pick a date and time in your
 local time zone, or a duration in minutes, hours, or days. Durations start when
 you confirm; one day means 24 hours. On web and desktop, you can also snooze
-several selected threads together. Choose **Wake thread** to bring a thread back early.
+several selected threads together. **Snooze → Indefinitely** keeps a thread snoozed
+until you wake it. Choose **Wake thread** to bring a thread back early.
 
 A snoozed thread keeps working and stays hidden until its wake time, even while
 its agent wakes itself for background work. It comes back early for an approval,

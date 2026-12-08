@@ -107,7 +107,7 @@ export function ExpertsFeedView() {
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron}>
-        <WorkspaceBreadcrumb ariaLabel={gt("Experts feed")}>
+        <WorkspaceBreadcrumb ariaLabel={gt`Experts feed`}>
           <WorkspaceBreadcrumbItem current>
             <h1 className="truncate">
               <T>Experts</T>
@@ -307,7 +307,7 @@ function FeedMessageBody(props: {
   ) : (
     <FoldedMessage
       icon={presentation.attribution === "automation" ? CalendarClockIcon : MessagesSquareIcon}
-      label={presentation.attribution === "automation" ? gt("Automation") : "T3 Code"}
+      label={presentation.attribution === "automation" ? gt`Automation` : "T3 Code"}
       text={text}
     />
   );
@@ -412,7 +412,7 @@ function Clamped(props: { readonly children: ReactNode }) {
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >
-          {expanded ? gt("Show less") : gt("Show more")}
+          {expanded ? gt`Show less` : gt`Show more`}
         </Button>
       ) : null}
     </div>
@@ -468,7 +468,7 @@ function ReplyComposer(props: {
     });
     setSending(false);
     if (result._tag === "Failure") {
-      reportFailure(gt("Could not send to {title}", { title: expert.title }), result);
+      reportFailure(gt`Could not send to ${{ title: expert.title }}`, result);
       return;
     }
     props.onClose();
@@ -480,8 +480,8 @@ function ReplyComposer(props: {
         autoFocus
         value={text}
         disabled={sending}
-        aria-label={gt("Reply to {title}", { title: expert.title })}
-        placeholder={gt("Reply to {title}", { title: expert.title })}
+        aria-label={gt`Reply to ${{ title: expert.title }}`}
+        placeholder={gt`Reply to ${{ title: expert.title }}`}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -516,9 +516,9 @@ function ReplyComposer(props: {
         >
           {running
             ? followUpBehavior === "queue"
-              ? gt("Queue", { $context: "verb, queues a follow-up" })
-              : gt("Steer", { $context: "verb, steers the running turn" })
-            : gt("Send")}
+              ? gt({ context: "verb, queues a follow-up" })`Queue`
+              : gt({ context: "verb, steers the running turn" })`Steer`
+            : gt`Send`}
         </Button>
       </div>
     </div>

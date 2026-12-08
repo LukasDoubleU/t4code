@@ -27,13 +27,15 @@ const excludedThreadSql = (alias: string) => `
       json_extract(${alias}.payload_json, '$.lineage.relationshipToParent') IS 'subagent'
       OR json_extract(${alias}.payload_json, '$.lineage.sideChat') IS 1
       OR json_extract(${alias}.payload_json, '$.lineage.workflowStep') IS 1
-      OR json_type(${alias}.payload_json, '$.delegatedFrom') IS 'object'
       OR json_extract(${alias}.payload_json, '$.handoff.state') IS 'departed'
     )
   )
 `;
 
-/** Threads eligible for thread search (not archived, deleted, delegated, subagent, side chat, workflow step, or departed). */
+/**
+ * Threads eligible for thread search (not archived, deleted, subagent, side chat, workflow step, or
+ * departed). A task a linked machine runs for another thread (`delegatedFrom`) stays findable.
+ */
 export const searchableThreadCondition = (sql: SqlClient.SqlClient, alias = "threads") =>
   sql.literal(`NOT (${excludedThreadSql(alias)})`);
 
@@ -274,3 +276,61 @@ export const rebuildMessageSearch = Effect.fn("MessageSearchIndex.rebuild")(func
     }),
   );
 });
+
+const SEARCH_TRIGGERS = "orchestration_v2_message_search_%";
+
+/**
+ * Upstream's index leaves out tasks a linked machine runs for another thread (`delegatedFrom`) and
+ * user-role messages an agent wrote (`createdBy`). A database whose migration 130 ran under those
+ * rules gets this fork's triggers and the missing rows once, so it matches a fresh one; the
+ * trigger text is the marker, so later starts read only the schema.
+ */
+export const restoreForkMessageSearch = Effect.fn("MessageSearchIndex.restoreForkSearch")(
+  function* (sql: SqlClient.SqlClient) {
+    const stale = yield* sql<{ readonly agentMessages: number }>`
+      SELECT MAX(sql LIKE '%$.createdBy%') AS agentMessages
+      FROM sqlite_master
+      WHERE type = 'trigger' AND name LIKE ${SEARCH_TRIGGERS}
+        AND (sql LIKE '%$.delegatedFrom%' OR sql LIKE '%$.createdBy%')
+      HAVING COUNT(*) > 0
+    `;
+    const found = stale[0];
+    if (found === undefined) return;
+    const missing = sql.literal(`(
+      messages.thread_id IN (
+        SELECT thread_id FROM orchestration_v2_projection_threads
+        WHERE json_valid(payload_json) AND json_type(payload_json, '$.delegatedFrom') IS 'object'
+      )${
+        found.agentMessages === 1
+          ? `
+      OR (
+        messages.role = 'user'
+        AND json_valid(messages.payload_json)
+        AND COALESCE(json_extract(messages.payload_json, '$.createdBy'), 'user') <> 'user'
+      )`
+          : ""
+      }
+    )`);
+    const text = yield* indexedText(sql);
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* createMessageSearchTriggers(sql);
+        yield* sql`
+          DELETE FROM orchestration_v2_message_search
+          WHERE rowid IN (
+            SELECT messages.rowid FROM orchestration_v2_projection_messages AS messages
+            WHERE messages.streaming = 0 AND ${missing}
+          )
+        `;
+        yield* sql`
+          INSERT INTO orchestration_v2_message_search (rowid, text)
+          SELECT messages.rowid, ${text("messages")}
+          FROM orchestration_v2_projection_messages AS messages
+          WHERE ${missing}
+            AND ${indexedMessageCondition(sql)}
+            AND json_extract(messages.payload_json, '$.text') IS NOT NULL
+        `;
+      }),
+    );
+  },
+);

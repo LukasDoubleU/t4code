@@ -411,7 +411,7 @@ it.layer(layerTest)("ThreadSearch", (it) => {
   );
 
   it.effect(
-    "excludes remote delegates, workflow steps, and departed moves from message and title search",
+    "finds a linked machine's task but not workflow steps or departed moves, by message and title",
     () =>
       Effect.gen(function* () {
         const projections = yield* ProjectionStore.ProjectionStoreV2;
@@ -443,13 +443,13 @@ it.layer(layerTest)("ThreadSearch", (it) => {
           projections.apply,
           { discard: true },
         );
-        assert.deepEqual(
+        assert.sameMembers(
           (yield* search.search({ query: "pelican" })).matches.map((m) => m.threadId),
-          [listed],
+          [listed, delegate],
         );
-        assert.deepEqual(
+        assert.sameMembers(
           (yield* search.searchThreads({ query: "pelican" })).matches.map((m) => m.threadId),
-          [listed],
+          [listed, delegate],
         );
       }),
   );
@@ -958,5 +958,106 @@ it.effect("searches on the reader worker while the writer is busy", () =>
         [threadId],
       );
     }).pipe(Effect.provide(layerFile));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("finds a linked machine's task again on a database indexed under upstream's rules", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-search-" });
+    // Each layer opens the file anew and runs the startup steps a server runs.
+    const openDatabase = () =>
+      Layer.mergeAll(
+        ThreadSearch.layer,
+        ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
+        ProjectStore.layer,
+      ).pipe(
+        Layer.provideMerge(SqlitePersistence.layerFromPath(path.join(directory, "state.sqlite"))),
+        Layer.provide(NodeServices.layer),
+      );
+    const project = ProjectId.make("project:search-linked-task");
+    const listed = ThreadId.make("thread:listed-osprey");
+    const task = ThreadId.make("thread:task-osprey");
+    const found = Effect.fn(function* (query: string) {
+      const search = yield* ThreadSearch.ThreadSearch;
+      return {
+        messages: (yield* search.search({ query })).matches.map((match) => match.threadId),
+        titles: (yield* search.searchThreads({ query })).matches.map((match) => match.threadId),
+      };
+    });
+
+    yield* Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const sql = yield* SqlClient.SqlClient;
+      yield* createProject(project);
+      yield* Effect.forEach(
+        [
+          thread(listed, project, { title: "Osprey survey" }),
+          message(listed, "listed-osprey", "assistant", "osprey nest counted"),
+          thread(task, project, {
+            title: "Osprey survey",
+            delegatedFrom: {
+              environmentId: EnvironmentId.make("env-origin"),
+              threadId: listed,
+              title: "Osprey survey",
+            },
+          }),
+          message(task, "task-osprey", "assistant", "osprey nest counted"),
+        ],
+        projections.apply,
+        { discard: true },
+      );
+      const fresh = yield* found("osprey");
+      assert.sameMembers(fresh.messages, [listed, task]);
+      assert.sameMembers(fresh.titles, [listed, task]);
+
+      // What migration 130 leaves under upstream's rules: the task's messages out of the index,
+      // and a trigger that keeps leaving them out.
+      yield* sql`
+        DELETE FROM orchestration_v2_message_search
+        WHERE rowid IN (
+          SELECT rowid FROM orchestration_v2_projection_messages WHERE thread_id = ${task}
+        )
+      `;
+      yield* sql`DROP TRIGGER orchestration_v2_message_search_insert`;
+      yield* sql`
+        CREATE TRIGGER orchestration_v2_message_search_insert
+        AFTER INSERT ON orchestration_v2_projection_messages
+        WHEN new.streaming = 0 AND NOT EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_threads AS threads
+          WHERE threads.thread_id = new.thread_id
+            AND json_type(threads.payload_json, '$.delegatedFrom') IS 'object'
+        )
+        BEGIN
+          INSERT INTO orchestration_v2_message_search (rowid, text)
+          SELECT new.rowid, json_extract(new.payload_json, '$.text');
+        END
+      `;
+      yield* projections.apply(
+        message(task, "task-heron", "assistant", "heron sighted", { minute: 2 }),
+      );
+      assert.deepEqual((yield* found("osprey")).messages, [listed]);
+      assert.deepEqual((yield* found("heron")).messages, []);
+    }).pipe(Effect.provide(openDatabase()));
+
+    yield* Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const sql = yield* SqlClient.SqlClient;
+      const restored = yield* found("osprey");
+      assert.sameMembers(restored.messages, [listed, task]);
+      assert.sameMembers(restored.titles, [listed, task]);
+      assert.deepEqual((yield* found("heron")).messages, [task]);
+      yield* projections.apply(
+        message(task, "task-kite", "assistant", "kite overhead", { minute: 3 }),
+      );
+      assert.deepEqual((yield* found("kite")).messages, [task]);
+      const stale = yield* sql`
+        SELECT name FROM sqlite_master
+        WHERE type = 'trigger' AND name LIKE 'orchestration_v2_message_search_%'
+          AND (sql LIKE '%$.delegatedFrom%' OR sql LIKE '%$.createdBy%')
+      `;
+      assert.deepEqual(stale, []);
+    }).pipe(Effect.provide(openDatabase()));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

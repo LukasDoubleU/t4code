@@ -9,7 +9,7 @@ import {
   matchComposerThreadItems,
 } from "@t3tools/client-runtime/composerThreadItems";
 import { useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   EnvironmentId,
   ProjectId,
@@ -51,6 +51,7 @@ import {
 } from "../pullRequest/pullRequestList.logic";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 import { matchComposerModelItems } from "./composerModelMentions";
+import { loadEmojiIndex, loadedEmojiIndex, readEmojiUsage, searchEmoji } from "./composerEmoji";
 import type { ModelEsque } from "./providerIconUtils";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import {
@@ -63,7 +64,7 @@ const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
-/** Builds the @, /, $ and # suggestion lists, running the searches each trigger needs. */
+/** Builds the @, /, $, # and : suggestion lists, running the searches each trigger needs. */
 export function useComposerMenuItems({
   composerTrigger,
   environmentId,
@@ -125,6 +126,22 @@ export function useComposerMenuItems({
   const debouncedPullRequestTextQuery = useDebouncedValue(pullRequestTextQuery, 180);
   const settledPullRequestTextQuery =
     pullRequestTextQuery === debouncedPullRequestTextQuery ? pullRequestTextQuery : null;
+  const isEmojiTrigger = composerTriggerKind === "emoji";
+  const [emojiIndex, setEmojiIndex] = useState(loadedEmojiIndex);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the emoji data chunk on the first `:` trigger
+  useEffect(() => {
+    if (!isEmojiTrigger || emojiIndex !== null) return;
+    let cancelled = false;
+    loadEmojiIndex().then(
+      (index) => {
+        if (!cancelled) setEmojiIndex(index);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [isEmojiTrigger, emojiIndex]);
   const isPathTrigger = composerTriggerKind === "path";
   const environmentThreadShells = useVisibleThreadShells(isPathTrigger);
   const projects = useProjects();
@@ -341,6 +358,18 @@ export function useComposerMenuItems({
         composerTrigger.rangeStart === 0,
       );
       return searchSlashCommandItems(slashCommandItems, query);
+    }
+    if (composerTrigger.kind === "emoji") {
+      if (emojiIndex === null) return [];
+      return searchEmoji(emojiIndex, composerTrigger.query, readEmojiUsage()).map(
+        ({ entry, shortcode }) => ({
+          id: `emoji:${entry.emoji}`,
+          type: "emoji" as const,
+          emoji: entry.emoji,
+          label: `:${shortcode}:`,
+          description: entry.description,
+        }),
+      );
     }
     if (composerTrigger.kind === "skill") {
       return searchProviderSkills(selectedProviderSkills, composerTrigger.query).map((skill) => ({

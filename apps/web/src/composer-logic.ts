@@ -28,7 +28,7 @@ import {
   type ShortcutMatchContext,
 } from "./keybindings";
 
-export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
+export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill" | "emoji";
 export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";
 export type ComposerSubmissionIntent = "foreground" | "background" | "alternate";
 
@@ -323,7 +323,7 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
     };
   }
   if (!token.startsWith("@")) {
-    return null;
+    return detectEmojiTrigger(text, tokenStart, cursor);
   }
 
   return {
@@ -332,6 +332,46 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
     rangeStart: tokenStart,
     rangeEnd: cursor,
   };
+}
+
+// A `:` opens a shortcode at a word's start or after an opening bracket or quote, never after a
+// word character, so `12:30`, `foo:bar` and `https://` stay plain.
+const EMOJI_SHORTCODE_PATTERN = /(?:^|[\p{Ps}\p{Pi}"'])(:([a-z][a-z0-9_+-]*|[+-][a-z0-9_]*))$/iu;
+
+/** Whether `index` sits inside a fenced code block or an inline code span. */
+function isInsideMarkdownCode(text: string, index: number): boolean {
+  const before = text.slice(0, index);
+  const lines = before.split("\n");
+  const currentLine = lines.pop() ?? "";
+  const fenceCount = lines.filter((line) => /^\s*(?:```|~~~)/.test(line)).length;
+  if (fenceCount % 2 === 1) return true;
+  return (currentLine.match(/`/g)?.length ?? 0) % 2 === 1;
+}
+
+function detectEmojiTrigger(
+  text: string,
+  tokenStart: number,
+  cursor: number,
+): ComposerTrigger | null {
+  const match = EMOJI_SHORTCODE_PATTERN.exec(text.slice(tokenStart, cursor));
+  const shortcode = match?.[1];
+  const query = match?.[2];
+  if (!shortcode || !query || query.length < 2) return null;
+  const rangeStart = cursor - shortcode.length;
+  if (isInsideMarkdownCode(text, rangeStart)) return null;
+  return { kind: "emoji", query, rangeStart, rangeEnd: cursor };
+}
+
+/** A just-closed `:shortcode:` before the caret, which the composer swaps for its emoji. */
+export function detectClosedEmojiShortcode(
+  text: string,
+  cursorInput: number,
+): { shortcode: string; rangeStart: number; rangeEnd: number } | null {
+  const cursor = clampCursor(text, cursorInput);
+  if (text[cursor - 1] !== ":") return null;
+  const open = detectComposerTrigger(text, cursor - 1);
+  if (open?.kind !== "emoji") return null;
+  return { shortcode: open.query, rangeStart: open.rangeStart, rangeEnd: cursor };
 }
 
 export function pastedPathQueryLength(

@@ -24,6 +24,7 @@ import {
   collapseExpandedComposerCursor,
   composerSubmissionIntentForKey,
   composerStateAtPromptEnd,
+  detectClosedEmojiShortcode,
   detectComposerTrigger,
   expandCollapsedComposerCursor,
   formatAssistantCitationForComposer,
@@ -286,6 +287,42 @@ describe("detectComposerTrigger", () => {
       rangeStart: "Please inspect ".length,
       rangeEnd: cursorAfterAt,
     });
+  });
+});
+
+describe("emoji shortcode trigger", () => {
+  it.each([
+    ["Nice :la", "la", 5],
+    ["(:+1", "+1", 1],
+    [":thumbs", "thumbs", 0],
+  ])("opens for %j", (text, query, rangeStart) => {
+    expect(detectComposerTrigger(text, text.length)).toEqual({
+      kind: "emoji",
+      query,
+      rangeStart,
+      rangeEnd: text.length,
+    });
+  });
+
+  it.each([
+    "Nice :l",
+    "at 12:30",
+    "foo:bar",
+    "see https://example.com/:smile",
+    "run `x :smile",
+    "```\n:smile",
+    ":laugh:",
+  ])("stays closed for %j", (text) => {
+    expect(detectComposerTrigger(text, text.length)).toBeNull();
+  });
+
+  it("finds the shortcode a closing colon ends", () => {
+    expect(detectClosedEmojiShortcode("so :laugh:", 10)).toEqual({
+      shortcode: "laugh",
+      rangeStart: 3,
+      rangeEnd: 10,
+    });
+    expect(detectClosedEmojiShortcode("at 12:30:", 9)).toBeNull();
   });
 });
 

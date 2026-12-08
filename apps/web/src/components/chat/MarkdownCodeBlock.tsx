@@ -36,6 +36,11 @@ const highlightedCodeCache = new LRUCache<string>(
   MAX_HIGHLIGHT_CACHE_MEMORY_BYTES,
 );
 
+// Sticks to the top of the scroll area while any part of the block is in view.
+// The timeline scroller raises --chat-codeblock-sticky-top below its top fade.
+// bg-inherit keeps the controls on the block's own surface, so they hide the code under them.
+const STICKY_ACTIONS_TOP_CLASS_NAME = "sticky top-[var(--chat-codeblock-sticky-top,0.25rem)] z-10";
+
 const THREAD_FIND_IGNORE_PROPS = {
   "data-thread-find-ignore": "",
 } as React.HTMLAttributes<HTMLDivElement>;
@@ -64,14 +69,28 @@ export function MarkdownCodeBlockFrame({
   return (
     <Wrapper
       dir="ltr"
-      className="chat-markdown-codeblock my-[0.65rem] text-start overflow-hidden rounded-lg border border-border/70 bg-secondary leading-snug dark:border-transparent dark:bg-input/32"
+      className="chat-markdown-codeblock my-[0.65rem] flow-root text-start overflow-clip rounded-lg border border-border/70 bg-secondary leading-snug dark:border-transparent dark:bg-input/32"
       data-language={language}
       data-wrap={wrapped ? "true" : "false"}
     >
+      {actions ? (
+        // A float adds no height to the header, and its containing block is the whole
+        // frame, so it can stick for the full length of the block.
+        <div
+          {...THREAD_FIND_IGNORE_PROPS}
+          className={cn(
+            STICKY_ACTIONS_TOP_CLASS_NAME,
+            "float-right mt-1.5 mr-1.5 rounded-md bg-inherit select-none",
+          )}
+        >
+          {actions}
+        </div>
+      ) : null}
       <div
         {...headerProps}
         className={cn(
           "chat-markdown-codeblock-header flex items-center justify-between gap-2 pt-1.5 pr-1.5 pb-0 pl-3 select-none",
+          actions && "min-h-[2.125rem] sm:min-h-[1.875rem]",
           headerProps?.className,
         )}
       >
@@ -84,7 +103,6 @@ export function MarkdownCodeBlockFrame({
             />
           </span>
         )}
-        {actions}
       </div>
       {children}
     </Wrapper>
@@ -204,9 +222,16 @@ export function MarkdownCodeBlock({
   if (diagram) {
     return (
       <div className="my-[0.65rem] border border-transparent" data-language={language}>
-        <div className="flex items-center justify-end gap-0.5 pt-1.5 pr-1.5 select-none">
-          {viewToggle}
-          {copyButton}
+        <div
+          className={cn(
+            STICKY_ACTIONS_TOP_CLASS_NAME,
+            "pointer-events-none flex items-center justify-end pt-1.5 pr-1.5 select-none",
+          )}
+        >
+          <div className="pointer-events-auto flex items-center gap-0.5 rounded-md bg-inherit">
+            {viewToggle}
+            {copyButton}
+          </div>
         </div>
         {children}
       </div>

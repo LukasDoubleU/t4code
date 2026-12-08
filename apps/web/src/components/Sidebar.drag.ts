@@ -287,8 +287,10 @@ export function createSidebarSortingStrategy(input: {
         item.kind === "marker" &&
         (item.marker === "pinned-header" || item.marker === "pinned-divider")
       ) {
-        // Each boundary cancels the list's 1px gap with a negative margin.
-        return (rect?.height ?? 0) - 1;
+        // A boundary cancels the list's 1px gap with a negative margin, but with pins the
+        // Experts header is a full row; the next row's top tells which one this is.
+        const next = index === undefined ? undefined : rects[index + 1];
+        return rect && next ? next.top - rect.top - 1 : (rect?.height ?? 0) - 1;
       }
       return item.kind === "marker" && item.marker.endsWith("placeholder")
         ? slimHeight

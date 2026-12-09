@@ -7976,6 +7976,8 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           silent ? hidden : visible,
           silent ? hidden : visible,
         ]);
+        // A silent run still runs the provider's CLI.
+        assert.include(yield* projectionStore.listInstancesWithActiveRuns(), providerInstanceId);
 
         // A follow-up removed before it started stays latest unless a visible run outlives it.
         const removedRunId = RunId.make(`run:projection-shell-silent:${key}:removed`);

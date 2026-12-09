@@ -2819,6 +2819,8 @@
   "474db3fce8eb73f9": "Updates",
   "09f80834666668e9": "Anbieter-Updates prüfen",
   "a3835242b9d3f31e": "Installierte Anbieter-CLIs auf neuere Versionen prüfen und Aktualisierungen des Modellkatalogs abrufen. Wenn aus, erscheinen neue Modelle eventuell nicht.",
+  "7e1e026894312597": "Anbieter automatisch aktualisieren",
+  "f565a8d5ea5e5653": "Eine neuere Anbieter-CLI installieren, sobald ihre laufenden Durchläufe beendet sind. Erfordert Update-Prüfungen für Anbieter.",
   "c215cdcdd8d10f69": "Nach Neustart fortsetzen",
   "cc219dda86f357ab": "Unterbrochene Threads nach einem Update oder Neustart fortsetzen.",
   "ed2b58aa84b4ca1c": "Wach halten, während Agenten arbeiten",

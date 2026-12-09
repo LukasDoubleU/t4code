@@ -87,12 +87,12 @@ export function hostPressureRanking(pressure: HostPressure): "memory" | "cpu" {
   return HOST_PRESSURE_RANK[pressure.cpu] > HOST_PRESSURE_RANK[pressure.memory] ? "cpu" : "memory";
 }
 
-/** The thread's agent when it is among the heaviest while memory or CPU is severe. */
+/** The thread's agent when it is among the heaviest while memory is severe; a busy CPU needs no action. */
 export function hostPressureCulprit(
   pressure: HostPressure | undefined,
   threadId: ThreadId,
 ): HostPressureAgent | null {
-  if (pressure === undefined || (pressure.memory !== "severe" && pressure.cpu !== "severe")) {
+  if (pressure === undefined || pressure.memory !== "severe") {
     return null;
   }
   return pressure.heaviestAgents.find((agent) => agent.threadId === threadId) ?? null;

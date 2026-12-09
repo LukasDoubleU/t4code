@@ -16,29 +16,34 @@ const machine = (overrides: Partial<HostPressure>) => {
 };
 
 describe("host pressure dismissals", () => {
-  it("hides until the problem clears, then shows its return", () => {
-    const overloaded = machine({ cpu: "severe", severeSince: { cpu: 1_000 } });
-    const hidden = hideHostPressure([], [overloaded], "untilClear", 5_000);
-    expect(shownHostPressureKinds(hidden, overloaded, 5_000 + 48 * HOUR)).toEqual([]);
+  it("raises no notice for a machine that is only busy", () => {
+    const busy = machine({ cpu: "severe", io: "severe", severeSince: { cpu: 1_000, io: 1_000 } });
+    expect(shownHostPressureKinds([], busy, 2_000)).toEqual([]);
+  });
 
-    const returned = machine({ cpu: "severe", severeSince: { cpu: 90_000 } });
-    expect(shownHostPressureKinds(hidden, returned, 100_000)).toEqual(["cpu"]);
+  it("hides until the problem clears, then shows its return", () => {
+    const lowOnMemory = machine({ memory: "severe", severeSince: { memory: 1_000 } });
+    const hidden = hideHostPressure([], [lowOnMemory], "untilClear", 5_000);
+    expect(shownHostPressureKinds(hidden, lowOnMemory, 5_000 + 48 * HOUR)).toEqual([]);
+
+    const returned = machine({ memory: "severe", severeSince: { memory: 90_000 } });
+    expect(shownHostPressureKinds(hidden, returned, 100_000)).toEqual(["memory"]);
   });
 
   it("shows a timed hide again once its time passes", () => {
-    const overloaded = machine({ cpu: "severe", severeSince: { cpu: 1_000 } });
-    const hidden = hideHostPressure([], [overloaded], "hour", 5_000);
-    expect(shownHostPressureKinds(hidden, overloaded, 5_000 + HOUR - 1)).toEqual([]);
-    expect(shownHostPressureKinds(hidden, overloaded, 5_000 + HOUR)).toEqual(["cpu"]);
+    const lowOnMemory = machine({ memory: "severe", severeSince: { memory: 1_000 } });
+    const hidden = hideHostPressure([], [lowOnMemory], "hour", 5_000);
+    expect(shownHostPressureKinds(hidden, lowOnMemory, 5_000 + HOUR - 1)).toEqual([]);
+    expect(shownHostPressureKinds(hidden, lowOnMemory, 5_000 + HOUR)).toEqual(["memory"]);
   });
 
   it("keeps showing a different problem on the same machine", () => {
-    const overloaded = machine({ cpu: "severe", severeSince: { cpu: 1_000 } });
-    const hidden = hideHostPressure([], [overloaded], "untilClear", 5_000);
+    const lowOnMemory = machine({ memory: "severe", severeSince: { memory: 1_000 } });
+    const hidden = hideHostPressure([], [lowOnMemory], "untilClear", 5_000);
     const alsoFull = machine({
-      cpu: "severe",
+      memory: "severe",
       disk: "severe",
-      severeSince: { cpu: 1_000, disk: 6_000 },
+      severeSince: { memory: 1_000, disk: 6_000 },
     });
     expect(shownHostPressureKinds(hidden, alsoFull, 7_000)).toEqual(["disk"]);
   });

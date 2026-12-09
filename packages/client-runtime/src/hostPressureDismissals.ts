@@ -32,6 +32,9 @@ const HOUR_MS = 60 * 60 * 1000;
 const episodeOf = (pressure: HostPressure, kind: HostPressureKind) =>
   pressure.severeSince?.[kind] ?? null;
 
+/** Busy machines (`cpu`, `io`) need no action, so only these raise a notice. */
+const NOTICE_KINDS: ReadonlyArray<HostPressureKind> = ["memory", "disk"];
+
 /**
  * Severe kinds not hidden. A timed hide lasts until its time; "until it clears" covers one
  * episode, so the problem returning, or a gap nobody watched, shows it again.
@@ -43,6 +46,7 @@ export function shownHostPressureKinds(
 ): ReadonlyArray<HostPressureKind> {
   return severeHostPressureKinds(target.pressure).filter(
     (kind) =>
+      NOTICE_KINDS.includes(kind) &&
       !dismissals.some(
         (dismissal) =>
           dismissal.environmentId === target.environmentId &&

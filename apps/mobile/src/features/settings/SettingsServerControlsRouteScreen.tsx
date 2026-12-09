@@ -558,6 +558,19 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                   <View className="border-t border-border-subtle">
                     <SettingsSwitchRow
+                      icon="arrow.down.circle"
+                      label={gt`Update providers automatically`}
+                      subtitle={managedSubtitle(
+                        "autoUpdateProviders",
+                        gt`Install a newer provider CLI once its running turns finish. Needs provider update checks.`,
+                      )}
+                      value={uniform("autoUpdateProviders")}
+                      disabled={disabledFor("autoUpdateProviders")}
+                      onValueChange={(value) => write({ autoUpdateProviders: value })}
+                    />
+                  </View>
+                  <View className="border-t border-border-subtle">
+                    <SettingsSwitchRow
                       icon="arrow.uturn.forward"
                       label={gt`Continue after restart`}
                       subtitle={managedSubtitle(

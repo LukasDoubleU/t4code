@@ -2866,6 +2866,8 @@
   "474db3fce8eb73f9": "Mises à jour",
   "09f80834666668e9": "Vérifier les mises à jour des fournisseurs",
   "a3835242b9d3f31e": "Vérifie si des versions plus récentes des CLI de fournisseurs installées sont disponibles et récupère les mises à jour du catalogue de modèles. Désactivé, les nouveaux modèles peuvent ne pas apparaître.",
+  "7e1e026894312597": "Mettre à jour les fournisseurs automatiquement",
+  "f565a8d5ea5e5653": "Installe une CLI de fournisseur plus récente une fois ses tours en cours terminés. Nécessite la vérification des mises à jour des fournisseurs.",
   "c215cdcdd8d10f69": "Poursuivre après un redémarrage",
   "cc219dda86f357ab": "Reprend les fils interrompus après une mise à jour ou un redémarrage.",
   "ed2b58aa84b4ca1c": "Empêcher la mise en veille pendant que les agents travaillent",

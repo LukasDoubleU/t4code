@@ -1018,7 +1018,7 @@ const layerMakeRoutes = Layer.mergeAll(
   // Installs provider updates the checks find, through the runner the Update button calls.
   Layer.effectDiscard(
     ProviderAutoUpdate.ProviderAutoUpdate.pipe(Effect.flatMap((autoUpdate) => autoUpdate.start())),
-  ).pipe(Layer.provide(ProviderAutoUpdate.layer)),
+  ).pipe(Layer.provide(ProviderAutoUpdate.layer.pipe(Layer.provide(ProjectionStoreV2.layer)))),
 ).pipe(
   Layer.provide(
     PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),

@@ -1,19 +1,18 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
-  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   ServerProviderUpdateError,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
   type ServerProvider,
 } from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
+import * as ServerConfig from "../config.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderAutoUpdate from "./ProviderAutoUpdate.ts";
@@ -57,61 +56,12 @@ function provider(input: {
   };
 }
 
-function shell(
-  id: string,
-  providerInstanceId: ProviderInstanceId,
-  activityRunStatus: OrchestrationV2ThreadShell["activityRunStatus"],
-): OrchestrationV2ThreadShell {
-  const threadId = ThreadId.make(id);
-  return {
-    id: threadId,
-    projectId: ProjectId.make("project"),
-    title: "Thread",
-    providerInstanceId,
-    modelSelection: { instanceId: providerInstanceId, model: "test-model" },
-    runtimeMode: "full-access",
-    interactionMode: "default",
-    worktreePath: null,
-    activeProviderThreadId: null,
-    lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
-    forkedFrom: null,
-    createdBy: "user",
-    creationSource: "web",
-    activeRunId: null,
-    latestVisibleMessage: null,
-    hasActionableProposedPlan: false,
-    itemCount: 0,
-    visibleItemCount: 0,
-    lastVisitedAt: null,
-    deletedAt: null,
-    branch: null,
-    linkedPullRequest: null,
-    status: "running",
-    activityRunStatus,
-    pendingRuntimeRequest: null,
-    pendingBackgroundTasks: [],
-    latestRunId: null,
-    latestRunRequestedAt: null,
-    latestRunStartedAt: null,
-    latestRunCompletedAt: null,
-    latestUserMessageAt: null,
-    createdAt: DateTime.makeUnsafe(NOW),
-    updatedAt: DateTime.makeUnsafe(NOW),
-    archivedAt: null,
-    settledOverride: null,
-    settledAt: null,
-    snoozedUntil: null,
-    snoozedAt: null,
-    pinnedAt: null,
-  };
-}
-
 // The runner fails every update the way the Update button sees it: a failed state on the row.
 const makeHarness = Effect.fn("makeHarness")(function* (
   initialProviders: ReadonlyArray<ServerProvider>,
 ) {
   const providers = yield* Ref.make(initialProviders);
-  const shells = yield* Ref.make<ReadonlyArray<OrchestrationV2ThreadShell>>([]);
+  const activeInstances = yield* Ref.make<ReadonlyArray<ProviderInstanceId>>([]);
   const updates = yield* Ref.make<ReadonlyArray<ProviderInstanceId | undefined>>([]);
   const setState: ProviderRegistry.ProviderRegistry["Service"]["setProviderMaintenanceActionState"] =
     ({ instanceIds, state }) =>
@@ -152,23 +102,20 @@ const makeHarness = Effect.fn("makeHarness")(function* (
               });
             }),
         }),
+        Layer.mock(ProjectionStore.ProjectionStoreV2)({
+          listInstancesWithActiveRuns: () => Ref.get(activeInstances),
+        }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({
-          getShellSnapshot: () =>
-            Ref.get(shells).pipe(
-              Effect.map((threads) => ({
-                schemaVersion: 1,
-                snapshotSequence: 0,
-                threads,
-                archivedThreads: [],
-              })),
-            ),
           streamDomainEvents: Stream.never,
         }),
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3code-provider-auto-update-" }).pipe(
+          Layer.provide(NodeServices.layer),
+        ),
       ),
     ),
     Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
   );
-  return { providers, shells, updates, layer };
+  return { providers, activeInstances, updates, layer };
 });
 
 describe("ProviderAutoUpdate", () => {
@@ -214,31 +161,27 @@ describe("ProviderAutoUpdate", () => {
     }),
   );
 
-  it.effect("waits while a turn of the same provider runs, then updates", () =>
+  it.effect("waits while a run of the same provider is active, then updates", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness([
         provider({ instanceId: CLAUDE_MAIN, driver: CLAUDE, latestVersion: "2.0.0" }),
         provider({ instanceId: CLAUDE_WORK, driver: CLAUDE, latestVersion: "1.0.0" }),
+        provider({ instanceId: CODEX_MAIN, driver: CODEX, latestVersion: "1.0.0" }),
       ]);
       yield* Effect.gen(function* () {
         const autoUpdate = yield* ProviderAutoUpdate.ProviderAutoUpdate;
-        // Another instance of the driver runs the same binary; a warm session has no run status.
-        yield* Ref.set(harness.shells, [
-          shell("busy", CLAUDE_WORK, "running"),
-          shell("warm", CLAUDE_MAIN, null),
-        ]);
-        yield* autoUpdate.check;
+        // Another instance of the driver runs the same binary.
+        yield* Ref.set(harness.activeInstances, [CLAUDE_WORK]);
+        assert.isFalse(yield* autoUpdate.check);
         assert.deepStrictEqual(yield* Ref.get(harness.updates), []);
-        const queued = (yield* Ref.get(harness.providers)).find(
+        // Waiting publishes nothing, so the prompt and its Update button stay as they are.
+        const waiting = (yield* Ref.get(harness.providers)).find(
           (row) => row.instanceId === CLAUDE_MAIN,
         );
-        assert.strictEqual(queued?.updateState?.status, "queued");
+        assert.isUndefined(waiting?.updateState);
 
-        yield* Ref.set(harness.shells, [
-          shell("busy", CLAUDE_WORK, null),
-          shell("other", CODEX_MAIN, "running"),
-        ]);
-        yield* autoUpdate.check;
+        yield* Ref.set(harness.activeInstances, [CODEX_MAIN]);
+        assert.isTrue(yield* autoUpdate.check);
         assert.deepStrictEqual(yield* Ref.get(harness.updates), [CLAUDE_MAIN]);
       }).pipe(Effect.provide(harness.layer));
     }),

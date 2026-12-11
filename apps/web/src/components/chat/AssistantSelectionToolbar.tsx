@@ -20,6 +20,7 @@ import {
   resolveSelectionToolbarPosition,
 } from "~/lib/selectionActions";
 import { Button } from "../ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AssistantSelectionReactions } from "./AssistantPassageReactions";
 import { selectionToolbarState } from "./AssistantPassageReactions.logic";
 import { useReplyReactions } from "./AssistantReactions";
@@ -300,10 +301,23 @@ export function AssistantSelectionToolbar({
         </Button>
       ) : null}
       {onAskInSideChat ? (
-        <Button type="button" size="sm" variant="ghost" disabled={tooLong} onClick={askInSideChat}>
-          <MessagesSquareIcon aria-hidden="true" />
-          {gt`Ask in side chat`}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                disabled={tooLong}
+                aria-label={gt`Ask in side chat`}
+                onClick={askInSideChat}
+              />
+            }
+          >
+            <MessagesSquareIcon aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipPopup side="top">{gt`Ask in side chat`}</TooltipPopup>
+        </Tooltip>
       ) : null}
       {readable ? (
         <Button type="button" size="sm" variant="ghost" onClick={read}>

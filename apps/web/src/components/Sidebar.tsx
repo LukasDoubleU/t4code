@@ -1757,6 +1757,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ["pinned", pinnedThreads],
         ["active", folders === null ? activeThreads : []],
         ["working", workingShelfExpanded ? visibleWorkingThreads : []],
+        ["background", backgroundShelfExpanded ? visibleBackgroundThreads : []],
         ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
         ["settled", settledShelfExpanded ? renderedSettledThreads : []],
       ],

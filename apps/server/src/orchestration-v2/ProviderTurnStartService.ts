@@ -891,7 +891,9 @@ export const layer: Layer.Layer<
         return yield* writeBeforeStart({
           run,
           rootNode,
-          attempt,
+          // A bare `/compact` ends here, so its attempt names the copy it moved the thread to,
+          // as a turn names the session it ran on; session carry looks for that.
+          attempt: command ? { ...attempt, nativeThreadId: copyNativeThreadId } : attempt,
           turnItems: input.projection.turnItems,
           signal,
           status: command ? "completed" : "starting",

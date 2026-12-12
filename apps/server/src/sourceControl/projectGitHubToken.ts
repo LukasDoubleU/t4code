@@ -140,7 +140,7 @@ export const make = Effect.gen(function* () {
       const result = method(...args);
       const cwd = cwdOf(args[0]);
       if (cwd === undefined) return result;
-      // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- each method keeps its own types.
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- each method keeps its own types.
       if (Effect.isEffect(result)) return provideFor(cwd, result);
       if (Stream.isStream(result)) {
         return Stream.unwrap(

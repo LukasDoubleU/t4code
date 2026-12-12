@@ -129,21 +129,6 @@ it.layer(NodeServices.layer)("PeerKeybindings", (it) => {
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
   );
 
-  it.effect("is refused by a linked machine with Linked environments off", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const b = yield* serveBox();
-        const a = yield* makeLaptop;
-        yield* writeJson(a.keybindingsConfigPath, laptopRules);
-        yield* linkTo(a.links, b);
-        yield* b.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-        const error = yield* Effect.flip(a.copy.copy({ environmentId: box.environmentId }));
-        expect(error.message).toContain("refused");
-        expect(yield* readJson(a.keybindingsConfigPath)).toEqual(laptopRules);
-      }),
-    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-  );
-
   it.effect("asks nothing for a machine this one does not link to", () =>
     Effect.scoped(
       Effect.gen(function* () {

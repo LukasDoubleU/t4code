@@ -79,7 +79,7 @@ export const make = Effect.gen(function* () {
     const scope = yield* Scope.fork(serverScope);
     const built = yield* driver.make.pipe(
       Scope.provide(scope),
-      Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : Scope.close(scope, exit))),
+      Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
     );
     const instance = kind === "github" ? projectTokens.scope(built) : built;
     loaded.set(kind, instance);

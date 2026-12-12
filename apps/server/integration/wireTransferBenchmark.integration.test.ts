@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Measures real local HTTP, SSE, and WebSocket sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- Measures real local HTTP, SSE, and WebSocket sockets.
 import * as ThreadFreshStart from "../src/memory/ThreadFreshStart.ts";
 import * as ThreadMemory from "../src/memory/ThreadMemory.ts";
 import * as ThreadCatchUpService from "../src/orchestration-v2/ThreadCatchUpService.ts";

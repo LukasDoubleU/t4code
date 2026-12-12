@@ -22,7 +22,6 @@ function menuItems(
 const menuState: Parameters<typeof buildThreadActionMenuItems>[0] = {
   canOperate: false,
   branch: null,
-  projectFilter: null,
   isPinned: true,
   isSettled: false,
   autoSettleEnabled: true,

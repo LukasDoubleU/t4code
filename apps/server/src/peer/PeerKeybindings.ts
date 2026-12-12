@@ -1,5 +1,6 @@
 import {
   EnvironmentHttpApi,
+  managedCapabilityDenial,
   type KeybindingsConfigError,
   type PeerLinkKeybindingsCopyResult,
   type PeerLinkKeybindingsInput,
@@ -60,15 +61,12 @@ export class PeerKeybindings extends Context.Service<
 const makeSource = Effect.gen(function* () {
   const keybindings = yield* Keybindings.Keybindings;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
-  const enabled = serverSettings.getSettings.pipe(
-    Effect.map((settings) => settings.linkedEnvironmentsEnabled),
-    Effect.orElseSucceed(() => false),
-  );
+  const disabled = managedCapabilityDenial(serverSettings.managedPolicy, "linkedEnvironments");
 
   const read: PeerKeybindingsSource["Service"]["read"] = Effect.fn("PeerKeybindingsSource.read")(
     function* (caller) {
-      if (!(yield* enabled)) {
-        return yield* new PeerKeybindingsRefused({ message: PeerLinks.LINKED_ENVIRONMENTS_OFF });
+      if (disabled !== undefined) {
+        return yield* new PeerKeybindingsRefused({ message: disabled });
       }
       // Any link may read them: shortcuts hold nothing a read-only link could not already see.
       if (!caller.peerLink) {
@@ -93,11 +91,8 @@ const make = Effect.gen(function* () {
   const fetchEntries = Effect.fn("PeerKeybindings.fetchEntries")(function* (
     input: PeerLinkKeybindingsInput,
   ) {
-    if (!(yield* links.enabled)) {
-      return yield* new PeerLinkError({
-        reason: "disabled",
-        message: PeerLinks.LINKED_ENVIRONMENTS_OFF,
-      });
+    if (links.disabled !== undefined) {
+      return yield* new PeerLinkError({ reason: "disabled", message: links.disabled });
     }
     const stored = yield* links.get(input.environmentId);
     if (Option.isNone(stored)) {

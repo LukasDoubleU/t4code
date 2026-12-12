@@ -207,20 +207,20 @@ export const copySession = Effect.fn("ClaudeSessionCarry.copySession")(
     const transcript = `${input.sessionId}.jsonl`;
     const sourceProjects = path.join(input.sourceHome, "projects");
     const preferred = input.cwd === null ? null : claudeProjectFolder(input.cwd);
-    const folder =
+    let folder =
       preferred !== null &&
       (yield* fileSystem.exists(path.join(sourceProjects, preferred, transcript)))
         ? preferred
-        : yield* Effect.gen(function* () {
-            if (!(yield* fileSystem.exists(sourceProjects))) return null;
-            const holders: Array<string> = [];
-            for (const candidate of yield* fileSystem.readDirectory(sourceProjects)) {
-              if (yield* fileSystem.exists(path.join(sourceProjects, candidate, transcript))) {
-                holders.push(candidate);
-              }
-            }
-            return holders.length === 1 ? holders[0]! : null;
-          });
+        : null;
+    if (folder === null && (yield* fileSystem.exists(sourceProjects))) {
+      const holders: Array<string> = [];
+      for (const candidate of yield* fileSystem.readDirectory(sourceProjects)) {
+        if (yield* fileSystem.exists(path.join(sourceProjects, candidate, transcript))) {
+          holders.push(candidate);
+        }
+      }
+      folder = holders.length === 1 ? holders[0]! : null;
+    }
     if (folder === null) return failed("the old account holds no single copy of the session");
 
     const sourceFolder = path.join(sourceProjects, folder);

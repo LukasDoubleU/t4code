@@ -334,8 +334,10 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
   if (pullRequestTrigger) return pullRequestTrigger;
   const skillTrigger = detectComposerSkillTrigger(token, tokenStart, cursor);
   if (skillTrigger !== undefined) return skillTrigger;
-  if (!token.startsWith("@")) return detectEmojiTrigger(text, tokenStart, cursor);
-  return detectComposerPathTrigger(token, tokenStart, cursor);
+  return (
+    detectComposerPathTrigger(token, tokenStart, cursor) ??
+    (token.startsWith("@") ? null : detectEmojiTrigger(text, tokenStart, cursor))
+  );
 }
 
 // A `:` opens a shortcode at a word's start or after an opening bracket or quote, never after a

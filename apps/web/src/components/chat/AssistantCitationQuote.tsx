@@ -9,8 +9,8 @@ import { useGT } from "gt-react";
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import {
-  assistantCitationNavigation,
   assistantCitationRoute,
+  openAssistantCitation,
 } from "../../lib/assistantCitationNavigation";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
@@ -32,7 +32,7 @@ export function useAssistantCitationSourceLink(citation: AssistantReference) {
         return;
       }
       event.preventDefault();
-      void navigate(assistantCitationNavigation(citation, sourceThread));
+      openAssistantCitation(navigate, citation, sourceThread);
     },
   };
 }

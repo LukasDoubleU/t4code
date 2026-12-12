@@ -3,7 +3,6 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as newThreadDialog from "../components/newThread/newThreadDialogStore";
-import * as commandPalette from "../commandPaletteBus";
 import * as newThread from "../hooks/useHandleNewThread";
 import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
@@ -86,7 +85,9 @@ describe("new thread commands", () => {
     using _projects = vi
       .spyOn(entities, "readProjects")
       .mockReturnValue([project("active"), project("idle")]);
-    using openPicker = vi.spyOn(commandPalette, "openCommandPalette").mockImplementation(() => {});
+    using openPicker = vi
+      .spyOn(newThreadDialog, "openNewThreadDialog")
+      .mockImplementation(() => {});
     const handleNewThread = vi.fn(async () => {});
     using _handler = vi
       .spyOn(newThread, "createNewThreadHandler")

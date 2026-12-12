@@ -416,7 +416,7 @@ function SidebarSortableContext({
   settledOrder,
   pinnedOrder,
   pinnedExpanded,
-  quietExpertKeys,
+  quietExpertKeyList,
   activeOrder,
   backgroundOrder,
   backgroundExpanded,
@@ -427,17 +427,20 @@ function SidebarSortableContext({
   snoozedThreadCount,
 }: Omit<
   Parameters<typeof createSidebarSortingStrategy>[0],
-  "cardHeight" | "expertHeight" | "slimHeight"
+  "cardHeight" | "expertHeight" | "slimHeight" | "quietExpertKeys"
 > & {
   children: ReactNode;
+  /** Quiet expert keys, one per line: a string stays equal across renders where a Set would not. */
+  quietExpertKeyList: string;
 }) {
+  const quietExpertKeys = new Set(quietExpertKeyList === "" ? [] : quietExpertKeyList.split("\n"));
   const strategy = createSidebarSortingStrategy({
     items,
     ...(enabled === undefined ? {} : { enabled }),
     settledOrder,
     ...(pinnedOrder === undefined ? {} : { pinnedOrder }),
     ...(pinnedExpanded === undefined ? {} : { pinnedExpanded }),
-    ...(quietExpertKeys === undefined ? {} : { quietExpertKeys }),
+    quietExpertKeys,
     ...(activeOrder === undefined ? {} : { activeOrder }),
     ...(backgroundOrder === undefined ? {} : { backgroundOrder }),
     ...(backgroundExpanded === undefined ? {} : { backgroundExpanded }),
@@ -4210,7 +4213,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 settledOrder={draggedSettledOrder}
                 {...(draggedPinnedOrder === undefined ? {} : { pinnedOrder: draggedPinnedOrder })}
                 pinnedExpanded={experts.expanded}
-                quietExpertKeys={quietExpertKeys}
+                quietExpertKeyList={[...quietExpertKeys].join("\n")}
                 {...(draggedActiveOrder === undefined ? {} : { activeOrder: draggedActiveOrder })}
                 backgroundOrder={draggedBackgroundOrder}
                 backgroundExpanded={backgroundShelfExpanded}

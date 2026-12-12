@@ -323,6 +323,8 @@ describe("resolveSidebarExpertsSection", () => {
       section: "pinned",
       pinnedOrder: ["p1", "a1", "p2"],
       activeOrder: [],
+      rows: ["p1", "a1", "p2"],
+      group: null,
     });
   });
 
@@ -1379,6 +1381,8 @@ describe("dragging with the Background section", () => {
       section: "background",
       pinnedOrder: ["p1"],
       activeOrder: ["a2"],
+      rows: [],
+      group: null,
     });
     expect(plan("a1", "active", sidebarMarkerId("background-header"))).toEqual({
       kind: "background",

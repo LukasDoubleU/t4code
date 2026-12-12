@@ -657,9 +657,9 @@ export function buildSidebarThreadMenuItems(
       {
         id: "copy",
         label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
-        children: copyChildren(state.branch, resolve).map(({ icon: _icon, ...child }) => child),
+        children: copyChildren(state.branch, resolve),
       },
-      (({ icon: _icon, ...item }) => item)(copyThreadIdItem(resolve)),
+      copyThreadIdItem(resolve),
     ],
     [
       {
@@ -676,8 +676,17 @@ export function buildSidebarThreadMenuItems(
       },
     ],
   ]);
-  const items = withShortcutDetails(groupedItems, state.shortcutLabel);
+  const items = withShortcutDetails(withoutIcons(groupedItems), state.shortcutLabel);
   return state.canOperate ? items : lockForReadOnly(items, state.canTriage === true);
+}
+
+/** The sidebar menu is text only; entries shared with the header menu drop their icons. */
+function withoutIcons(
+  items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
+  return items.map(({ icon: _icon, children, ...item }) =>
+    children === undefined ? item : { ...item, children: withoutIcons(children) },
+  );
 }
 
 /**

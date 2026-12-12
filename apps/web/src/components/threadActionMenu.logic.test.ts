@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ContextMenuItem } from "@t3tools/contracts";
 
 import {
+  buildSidebarThreadMenuItems,
   buildThreadActionMenuItems,
   type ThreadActionMenuId,
   type ThreadActionMenuState,
@@ -11,7 +12,6 @@ import {
 const baseState: ThreadActionMenuState = {
   canOperate: true,
   branch: null,
-  projectFilter: null,
   isPinned: false,
   isSettled: false,
   autoSettleEnabled: true,
@@ -52,7 +52,6 @@ describe("buildThreadActionMenuItems", () => {
     const state: ThreadActionMenuState = {
       ...baseState,
       branch: "main",
-      projectFilter: { label: "Docs", isActive: false },
       isPinned: true,
       canStartTopic: true,
       hasOwnIcon: true,
@@ -76,7 +75,6 @@ describe("buildThreadActionMenuItems", () => {
       "open-memory",
       "fresh-start",
       "regenerate-title",
-      "filter-by-project",
       "auto-settle",
       "account-failover",
       "copy",
@@ -86,9 +84,9 @@ describe("buildThreadActionMenuItems", () => {
     ]);
     const more = buildThreadActionMenuItems(state).find((item) => item.id === "more");
     expect(more?.children?.find((item) => item.id === "copy")?.children?.map((c) => c.id)).toEqual([
-      "copy-path",
-      "copy-branch",
       "copy-thread",
+      "copy-branch",
+      "copy-path",
     ]);
     expect(more?.children?.find((item) => item.id === "archive")?.separatorBefore).toBe(true);
   });
@@ -205,5 +203,66 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
+  });
+});
+
+describe("buildSidebarThreadMenuItems", () => {
+  it("keeps guest sharing, copying and triage open to read-only clients", () => {
+    const items = buildSidebarThreadMenuItems({
+      ...baseState,
+      canOperate: false,
+      canTriage: true,
+      grouped: false,
+      branch: "main",
+      canShareWithGuest: true,
+      canContinueElsewhere: true,
+      canMoveWorkspace: true,
+      confirmsDelete: true,
+    });
+    const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
+      list.flatMap((item) => [
+        ...(item.disabled ? [item.id] : []),
+        ...disabled(item.children ?? []),
+      ]);
+    expect(disabled(items)).toEqual([
+      "pin",
+      "rename",
+      "regenerate-title",
+      "organize",
+      "group",
+      "move-workspace",
+      "continue-elsewhere",
+      "archive",
+      "delete",
+    ]);
+  });
+
+  it("carries the fork's entries, text only, and leaves the usage-limit choice to the header", () => {
+    const items = buildSidebarThreadMenuItems({
+      ...baseState,
+      needsYou: true,
+      isPinned: true,
+      canStartTopic: true,
+      hasOwnIcon: true,
+      hasMemory: true,
+      background: { placement: "front", available: true },
+      supports: { ...baseState.supports, freshStart: true, icons: true },
+      confirmsDelete: false,
+    });
+    const ids = items.map((item) => item.id);
+    expect(ids[0]).toBe("dismiss-attention");
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "bring-to-front",
+        "start-topic",
+        "open-memory",
+        "fresh-start",
+        "change-icon",
+        "use-project-icon",
+        "copy-thread-id",
+      ]),
+    );
+    expect(ids).not.toContain("account-failover");
+    expect(items.every((item) => item.icon === undefined)).toBe(true);
   });
 });

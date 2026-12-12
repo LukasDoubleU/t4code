@@ -70,6 +70,8 @@ export function idleCompactionWindow(
   readonly runId: (typeof runs)[number]["id"];
   readonly startMs: number;
   readonly reason: "nearLimit" | "beforeCacheExpires" | "missedSlot";
+  /** When the prompt cache expires, for a cache slot; NaN for "nearLimit". */
+  readonly cacheExpiresMs: number;
 } | null {
   if (mode === "off") return null;
   if (thread.deletedAt !== null || thread.archivedAt !== null) return null;
@@ -133,6 +135,7 @@ export function idleCompactionWindow(
       runId: latestRun.id,
       startMs: DateTime.toEpochMillis(latestRun.completedAt) + NEAR_LIMIT_DELAY_MS,
       reason: "nearLimit",
+      cacheExpiresMs: Number.NaN,
     };
   }
   if (mode !== "beforeCacheExpires" || usage.usedTokens < MIN_CONTEXT_TOKENS) return null;
@@ -142,8 +145,18 @@ export function idleCompactionWindow(
   const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
   if (!Number.isFinite(endMs)) return null;
   if (nowMs < endMs)
-    return { runId: latestRun.id, startMs: endMs - LEAD_MS, reason: "beforeCacheExpires" };
+    return {
+      runId: latestRun.id,
+      startMs: endMs - LEAD_MS,
+      reason: "beforeCacheExpires",
+      cacheExpiresMs: endMs,
+    };
   if (!makeUp || nowMs - DateTime.toEpochMillis(latestRun.completedAt) > MAKE_UP_MAX_IDLE_MS)
     return null;
-  return { runId: latestRun.id, startMs: endMs - LEAD_MS, reason: "missedSlot" };
+  return {
+    runId: latestRun.id,
+    startMs: endMs - LEAD_MS,
+    reason: "missedSlot",
+    cacheExpiresMs: endMs,
+  };
 }

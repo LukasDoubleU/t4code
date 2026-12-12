@@ -121,6 +121,13 @@ export function forkTrackSwitchRefusal(serverVersion: string, channel: string | 
     : null;
 }
 
+/** Fork-only: T4 servers install from T4 releases, so an upstream version has nothing to download. */
+export function forkTargetRefusal(serverVersion: string, targetVersion: string) {
+  return isForkReleaseVersion(serverVersion) && !isForkReleaseVersion(targetVersion)
+    ? `t3@${targetVersion} is not a T4 Code release, so this server cannot update to it.`
+    : null;
+}
+
 /** The client checks this when planning; the host checks again because its database may have
  * moved on since (another client updated it). Stable and Nightly each build their own commits,
  * so crossing tracks needs the target release to know every migration this database holds. */
@@ -218,6 +225,8 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
     if (!isExactServiceVersion(targetVersion)) {
       return yield* failWith(`'${targetVersion}' is not an exact t3 version.`);
     }
+    const forkTarget = forkTargetRefusal(packageJson.version, targetVersion);
+    if (forkTarget !== null) return yield* failWith(forkTarget);
     if (yield* Ref.getAndSet(inFlight, true)) {
       return yield* failWith("A server update is already in progress.");
     }

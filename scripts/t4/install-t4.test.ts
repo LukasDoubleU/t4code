@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Drives install-t4.ps1 and install-t4.sh through their shells on a scratch T3 home.
+// oxlint-disable effecttsgo/node-builtin-import -- drives install-t4.ps1 and install-t4.sh through their shells on a scratch T3 home
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";

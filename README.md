@@ -4,7 +4,7 @@
 
 T4 Code is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code), the open-source GUI for Claude Code, Codex and other coding agents. It is built for running many agents across several machines and subscriptions: threads that reach across machines, an app that keeps running in the tray, a sidebar made for long-lived threads, and a hint which account to use next.
 
-It is based on upstream `v0.1.15` and follows upstream releases. Releases have Windows builds and a headless server for Linux.
+It is based on upstream `v0.1.16` and follows upstream releases. Releases have Windows builds and a headless server for Linux.
 
 > [!NOTE]
 > T4 Code is not affiliated with T3 Tools or the T3 Code team. Please don't report its problems upstream.
@@ -13,7 +13,6 @@ It is based on upstream `v0.1.15` and follows upstream releases. Releases have W
 
 **Across machines**
 
-- **Linked environments on by default.** Upstream's linked environments are a Beta that starts off; T4 Code turns it on, so links keep working on every machine after an update. **Settings → Labs** turns it off. Link two machines in **Settings → Environments**, and agents on one launch, message, wait on and stop threads on the other; `delegate_task` runs a task there and reports back. [Link another environment](./docs/user/remote-access.md#link-another-environment)
 - **Tasks on a linked machine.** A task delegated to a linked machine shows as a row under the thread that started it, and can message that thread to report progress or ask for input. [Link another environment](./docs/user/remote-access.md#link-another-environment)
 - **Copy keybindings.** **Settings → Keybindings → Copy from a linked machine** shows what differs, then copies that machine's keybindings here.
 - **Find threads by name.** Agents find pinned threads across projects and linked machines, and resolve a bare thread ID on whichever machine has it. **Copy thread ID** is in the thread menu and the command palette.
@@ -31,7 +30,7 @@ It is based on upstream `v0.1.15` and follows upstream releases. Releases have W
 **Several accounts**
 
 - **Use next.** **Usage → Limits** ranks your Claude and Codex accounts by the room they have left, and new threads start on the recommended one. Agents see the same ranking in `orchestrator_capabilities`. [Use the next account](./docs/user/usage.md#use-the-next-account)
-- **Failover at the usage limit.** A turn that stops on an account's limit continues once on the recommended account, with the same model and options, even with no app open. **At the usage limit** in the thread menu keeps a thread on its account. [Use the next account](./docs/user/usage.md#use-the-next-account)
+- **Failover at the usage limit.** A turn that stops on an account's limit continues once on the recommended account, with the same model and options, even with no app open. **More → At the usage limit** in the thread's header menu keeps a thread on its account. [Use the next account](./docs/user/usage.md#use-the-next-account)
 - **Banked resets.** **Use banked resets automatically** lets a Claude account spend a banked reset when it hits its limit and no other account is ready, and lets agents see and redeem its resets. [Use the next account](./docs/user/usage.md#use-the-next-account)
 
 **Chat**
@@ -68,7 +67,7 @@ It is based on upstream `v0.1.15` and follows upstream releases. Releases have W
 
 From a clone, `pwsh -File scripts/t4/install-t4.ps1` does the same in one step: it checks the download against `SHA256SUMS`, quits the app, backs up your data and installs. Each release also has the `t3` command-line tool as `t3-<version>-win32-x64.zip`.
 
-Versions read `0.1.16-t4.N`: the upstream patch after the base, plus the fork's build number.
+Versions read `0.1.17-t4.N`: the upstream patch after the base, plus the fork's build number.
 
 ### Linux server
 
@@ -93,7 +92,7 @@ T4 Code merges each upstream release rather than rebasing, and drops a change on
 | Tray                         | `#19176` |
 | Sort threads by last message | `#22032` |
 
-Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them.
+Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default.
 
 Everything else is a fork patch, tracked in this repository's issues. A daily workflow comments on the upkeep issue (#13) when upstream publishes a release or a carried pull request changes state.
 

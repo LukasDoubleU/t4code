@@ -13,6 +13,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
@@ -110,7 +111,12 @@ export const layerWithRuntime = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
     Layer.provideMerge(layerServerConfig),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, ModelManifest.layerTest),
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        ModelManifest.layerTest,
+        FetchHttpClient.layer,
+      ),
     ),
   );
 

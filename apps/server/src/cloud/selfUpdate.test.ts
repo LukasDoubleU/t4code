@@ -514,6 +514,14 @@ it("a T4 build refuses every track switch and still takes plain updates", () => 
   expect(refusal("0.1.5-nightly.20261029.1", "latest")).toBeNull();
 });
 
+it("a T4 build updates only to T4 releases", () => {
+  const refusal = ServerSelfUpdate.forkTargetRefusal;
+  expect(refusal("0.1.17-t4.1", "0.1.17")).toContain("not a T4 Code release");
+  expect(refusal("0.1.17-t4.1", "0.1.17-nightly.20261201.5550")).toContain("not a T4 Code release");
+  expect(refusal("0.1.17-t4.1", "0.1.17-t4.2")).toBeNull();
+  expect(refusal("0.1.17", "0.1.18")).toBeNull();
+});
+
 it("a host crosses tracks only to a release that knows its whole database", () => {
   const cross = (
     serverVersion: string,

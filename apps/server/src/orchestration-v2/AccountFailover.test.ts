@@ -349,6 +349,7 @@ const layerRuntime = (
           }),
         ),
         ModelManifest.layerTest,
+        FetchHttpClient.layer,
       ),
     ),
     Layer.provide(McpSessionRegistryTestkit.layer),

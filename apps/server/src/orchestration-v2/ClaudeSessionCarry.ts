@@ -44,7 +44,7 @@ export const canCarrySession = (currentKey: string, targetKey: string): boolean 
 /** Claude Code's project folder for a cwd; it shortens paths over 200 characters with a hash. */
 export const claudeProjectFolder = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, "-");
 
-export const CARRY_FALLBACK_NOTICE = "Couldn't carry the session over; continued from a summary.";
+const CARRY_FALLBACK_NOTICE = "Couldn't carry the session over; continued from a summary.";
 
 export const CARRY_WORKFLOW_NOTE =
   "Note: this conversation moved to another Claude account, together with its workflow journals. Resume each workflow that did not finish with the Workflow tool's resumeFromRunId and its scriptPath instead of starting it over.";
@@ -207,20 +207,20 @@ export const copySession = Effect.fn("ClaudeSessionCarry.copySession")(
     const transcript = `${input.sessionId}.jsonl`;
     const sourceProjects = path.join(input.sourceHome, "projects");
     const preferred = input.cwd === null ? null : claudeProjectFolder(input.cwd);
-    const folder =
+    let folder =
       preferred !== null &&
       (yield* fileSystem.exists(path.join(sourceProjects, preferred, transcript)))
         ? preferred
-        : yield* Effect.gen(function* () {
-            if (!(yield* fileSystem.exists(sourceProjects))) return null;
-            const holders: Array<string> = [];
-            for (const candidate of yield* fileSystem.readDirectory(sourceProjects)) {
-              if (yield* fileSystem.exists(path.join(sourceProjects, candidate, transcript))) {
-                holders.push(candidate);
-              }
-            }
-            return holders.length === 1 ? holders[0]! : null;
-          });
+        : null;
+    if (folder === null && (yield* fileSystem.exists(sourceProjects))) {
+      const holders: Array<string> = [];
+      for (const candidate of yield* fileSystem.readDirectory(sourceProjects)) {
+        if (yield* fileSystem.exists(path.join(sourceProjects, candidate, transcript))) {
+          holders.push(candidate);
+        }
+      }
+      folder = holders.length === 1 ? holders[0]! : null;
+    }
     if (folder === null) return failed("the old account holds no single copy of the session");
 
     const sourceFolder = path.join(sourceProjects, folder);

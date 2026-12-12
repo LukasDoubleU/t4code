@@ -87,8 +87,8 @@ A Claude thread takes its session to the new account, and the agent is asked to 
 that did not finish; see [separate accounts](./providers-claude.md#multiple-accounts-and-presets).
 This also covers turns that agents and scheduled tasks start, and each environment uses its own
 accounts. Delegated tasks stop as before, so the agent that started one can choose how to go on.
-To keep a thread on its account, open its menu, choose **At the usage limit**, and pick **Stay on
-this account**.
+To keep a thread on its account, click its title in the header, choose **More → At the usage
+limit**, and pick **Stay on this account**.
 
 A Claude account can also spend its banked resets by itself: turn on **Use banked resets
 automatically** for it in **Settings → Providers**. When a turn on that account stops on its usage

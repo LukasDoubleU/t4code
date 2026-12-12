@@ -83,8 +83,10 @@ The last matching rule in `keybindings.json` wins, even across different command
 
 ## Commands with special behavior
 
-- `thread.stop`: Interrupts the running turn (unbound by default).
+- `thread.stop` (`Escape`): Interrupts the running turn when no dialog, menu, Find bar, or text input (except an empty composer) has focus.
+- `thread.popout` (desktop only) opens the thread in its own window or returns it to the main window. Enable **Settings → Labs → Thread pop-out windows** and assign a shortcut to use it.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
+- `chat.citeSelection`: Cites the text selected in an assistant message, like clicking **Cite** (unbound by default).
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
 - `chat.new`: Opens the [new thread dialog](./thread-sidebar.md#the-new-thread-dialog) to pick a machine and a project, open a folder, or clone a repository. `chat.newLocal` starts in the current project without asking, and `chat.newWithoutProject` (`mod+alt+n`) starts [without a project](./thread-sidebar.md#start-without-a-project). All use your [new-thread defaults](./thread-sidebar.md#start-a-thread).

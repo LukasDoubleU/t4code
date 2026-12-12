@@ -11,8 +11,12 @@ const CLI_RELEASE_TAG_PREFIX = "t4-v";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
 export const CLI_ISSUES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/issues`;
 
+export function cliReleaseTag(version: string): string {
+  return `${CLI_RELEASE_TAG_PREFIX}${version}`;
+}
+
 export function cliReleasePageUrl(version: string): string {
-  return `${CLI_RELEASES_PAGE_URL}/tag/${CLI_RELEASE_TAG_PREFIX}${version}`;
+  return `${CLI_RELEASES_PAGE_URL}/tag/${cliReleaseTag(version)}`;
 }
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
@@ -57,7 +61,7 @@ export function cliReleaseDownloadBaseUrl(
   version: string,
   baseUrl: string | undefined = CLI_RELEASE_DEFAULT_BASE_URL,
 ): string {
-  return `${(baseUrl?.trim() || CLI_RELEASE_DEFAULT_BASE_URL).replace(/\/+$/, "")}/${CLI_RELEASE_TAG_PREFIX}${version}`;
+  return `${(baseUrl?.trim() || CLI_RELEASE_DEFAULT_BASE_URL).replace(/\/+$/, "")}/${cliReleaseTag(version)}`;
 }
 
 /** `segments` added to `baseUrl`'s path, keeping its query, such as a signed mirror URL's token. */
@@ -75,7 +79,7 @@ export function cliReleaseAssetUrl(
 ): string {
   return releaseAssetUrl(
     baseUrl?.trim() || CLI_RELEASE_DEFAULT_BASE_URL,
-    `${CLI_RELEASE_TAG_PREFIX}${version}`,
+    cliReleaseTag(version),
     fileName,
   );
 }

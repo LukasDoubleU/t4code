@@ -361,7 +361,7 @@ describe("t3_thread_wait wakes on a message for the waiting thread", () => {
     withThreads(({ service, orchestrator, provider, watching }) =>
       Effect.gen(function* () {
         const waiting = yield* service
-          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 600_000 })
+          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 45_000 })
           .pipe(Effect.forkChild);
         yield* Deferred.await(watching);
         const sent = yield* service.sendToThread(scopeOf(answerer), {
@@ -418,7 +418,7 @@ describe("t3_thread_wait wakes on a message for the waiting thread", () => {
 
         const waited = yield* service.waitForThread(scopeOf(waiter), {
           threadId: answerer,
-          timeoutMs: 600_000,
+          timeoutMs: 45_000,
         });
         expect(waited).toMatchObject({
           threadId: answerer,
@@ -446,7 +446,7 @@ describe("t3_thread_wait wakes on a message for the waiting thread", () => {
     withThreads(({ service, orchestrator, provider, watching }) =>
       Effect.gen(function* () {
         const waiting = yield* service
-          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 600_000 })
+          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 45_000 })
           .pipe(Effect.forkChild);
         yield* Deferred.await(watching);
         const messageId = MessageId.make("message:mcp-wait-wake:user");
@@ -483,7 +483,7 @@ describe("t3_thread_wait wakes on a message for the waiting thread", () => {
       ({ service, orchestrator, watching }) =>
         Effect.gen(function* () {
           const waiting = yield* service
-            .waitForThread(scopeOf(waiter, queueOnly), { threadId: answerer, timeoutMs: 600_000 })
+            .waitForThread(scopeOf(waiter, queueOnly), { threadId: answerer, timeoutMs: 45_000 })
             .pipe(Effect.forkChild);
           yield* Deferred.await(watching);
           const sent = yield* service.sendToThread(scopeOf(answerer), {
@@ -517,7 +517,7 @@ describe("t3_thread_wait wakes on a message for the waiting thread", () => {
         expect(timedOut.messageReceived).toBeUndefined();
 
         const waiting = yield* service
-          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 600_000 })
+          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 45_000 })
           .pipe(Effect.forkChild);
         yield* Deferred.succeed(provider.ends.get(answerer)!, undefined);
         const settled = yield* Fiber.join(waiting);
@@ -555,7 +555,7 @@ describe("a message from a thread on a linked machine", () => {
     withThreads(({ service, orchestrator, watching }) =>
       Effect.gen(function* () {
         const waiting = yield* service
-          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 600_000 })
+          .waitForThread(scopeOf(waiter), { threadId: answerer, timeoutMs: 45_000 })
           .pipe(Effect.forkChild);
         yield* Deferred.await(watching);
         const sent = yield* service.sendToThread(linkScope, {

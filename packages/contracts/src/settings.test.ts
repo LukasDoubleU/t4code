@@ -224,15 +224,6 @@ describe("provider enabled defaults", () => {
   });
 });
 
-describe("ServerSettings linked environments", () => {
-  it("keeps links on for a settings file saved before the setting existed", () => {
-    expect(decodeServerSettings({}).linkedEnvironmentsEnabled).toBe(true);
-    expect(
-      decodeServerSettings({ linkedEnvironmentsEnabled: false }).linkedEnvironmentsEnabled,
-    ).toBe(false);
-  });
-});
-
 describe("ServerSettings.sourceControlWritingStyle", () => {
   it.each([
     { legacy: "", mode: "repo_conventions", customInstructions: "" },

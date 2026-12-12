@@ -1,11 +1,17 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { pipe } from "effect/Function";
 import type { OrchestrationV2ThreadShell, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
-import { useRouter, type AnyRouter, type ParsedLocation } from "@tanstack/react-router";
+import {
+  useRouter,
+  type AnyRouter,
+  type ParsedLocation,
+  type useNavigate,
+} from "@tanstack/react-router";
 import {
   formatAssistantCitationHref,
   formatAssistantReplyHref,
   isAssistantReplyReference,
+  MAX_CITATION_HREF_LENGTH,
   parseAssistantCitationHref,
   parseAssistantReplyHref,
   type AssistantReference,
@@ -15,6 +21,11 @@ import * as Result from "effect/Result";
 import { useEffect } from "react";
 
 import { useRightPanelStore } from "../rightPanelStore";
+import {
+  isThreadPoppedOut,
+  revealThreadPopout,
+  showThreadPopoutCitation,
+} from "../threadPopoutStore";
 import { useQuietThreadShell } from "~/state/entities";
 import { randomUUID } from "./utils";
 
@@ -25,6 +36,8 @@ declare module "@tanstack/react-router" {
 }
 
 const CITATION_HASH_PREFIX = "assistant-citation=";
+const MAX_CITATION_HASH_LENGTH =
+  CITATION_HASH_PREFIX.length + Math.ceil(MAX_CITATION_HREF_LENGTH / 3) * 4;
 
 /** Base64url keeps router hash normalization from decoding quote whitespace or source IDs. */
 function assistantCitationHash(citation: AssistantReference) {
@@ -38,7 +51,7 @@ export function assistantCitationFromLocation(href: string) {
   const hashIndex = href.indexOf("#");
   if (hashIndex === -1) return null;
   const hash = href.slice(hashIndex + 1);
-  if (!hash.startsWith(CITATION_HASH_PREFIX) || hash.length > 140_000) return null;
+  if (!hash.startsWith(CITATION_HASH_PREFIX) || hash.length > MAX_CITATION_HASH_LENGTH) return null;
   try {
     const href = pipe(
       hash.slice(CITATION_HASH_PREFIX.length),
@@ -82,13 +95,20 @@ function sideChatParentId(sourceThread: SourceThread) {
   return sourceThread?.lineage.sideChat ? sourceThread.lineage.parentThreadId : null;
 }
 
-/** Side chat quotes open on their parent thread, where the side chat is a tab. */
+/**
+ * Side chat quotes open on their parent thread, where the side chat is a tab. A parent in a
+ * thread pop-out shows no such tab, so there the side chat's own page shows the quote.
+ */
 export function assistantCitationRoute(citation: AssistantReference, sourceThread: SourceThread) {
+  const parentThreadId = sideChatParentId(sourceThread);
+  const tabOnParent =
+    parentThreadId !== null &&
+    !isThreadPoppedOut(scopeThreadRef(citation.environmentId, parentThreadId));
   return {
     to: "/$environmentId/$threadId" as const,
     params: {
       environmentId: citation.environmentId,
-      threadId: sideChatParentId(sourceThread) ?? citation.threadId,
+      threadId: tabOnParent ? parentThreadId : citation.threadId,
     },
     hash: assistantCitationHash(citation),
     resetScroll: false,
@@ -107,8 +127,27 @@ export function assistantCitationNavigation(
 }
 
 /**
+ * Goes to a clicked quote's source. A thread in its own window takes the quote and comes forward,
+ * and the window of the click stays where it is: the route of such a thread is a placeholder in
+ * the main window, and its tab on a parent is one too.
+ */
+export function openAssistantCitation(
+  navigate: ReturnType<typeof useNavigate>,
+  citation: AssistantReference,
+  sourceThread: SourceThread,
+) {
+  const threadRef = scopeThreadRef(citation.environmentId, citation.threadId);
+  if (revealThreadPopout(threadRef)) {
+    showThreadPopoutCitation(threadRef, { citation, activation: randomUUID() });
+    return;
+  }
+  void navigate(assistantCitationNavigation(citation, sourceThread));
+}
+
+/**
  * Reveals the location's side chat quote in its tab on `parentThreadId`, moving off the side
- * chat's own route. Links, reloads and late-loading shells all land here, not only clicks.
+ * chat's own route. Links, reloads and late-loading shells all land here, not only clicks. The
+ * quote stays on the side chat's own route while the parent is in a thread pop-out.
  */
 export function revealSideChatCitation(
   router: Pick<AnyRouter, "navigate" | "state">,
@@ -127,9 +166,9 @@ export function revealSideChatCitation(
   ) {
     return;
   }
-  useRightPanelStore
-    .getState()
-    .openThread(scopeThreadRef(citation.environmentId, parentThreadId), citation.threadId);
+  const parentRef = scopeThreadRef(citation.environmentId, parentThreadId);
+  if (isThreadPoppedOut(parentRef)) return;
+  useRightPanelStore.getState().openThread(parentRef, citation.threadId);
   if (routeThreadRef.threadId === parentThreadId) return;
   return router.navigate({
     to: "/$environmentId/$threadId",

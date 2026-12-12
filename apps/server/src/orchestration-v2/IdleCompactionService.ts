@@ -5,6 +5,7 @@ import {
   MessageId,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
+  scheduledTaskThreadMode,
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -17,6 +18,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
 import * as ThreadMemory from "../memory/ThreadMemory.ts";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { idleCompactionWindow, MAKE_UP_MAX_IDLE_MS } from "./IdleCompaction.ts";
@@ -31,10 +33,9 @@ const CLOCK_CHECK_MS = 60_000;
 const MAKE_UP_HOLD_MS = 10 * 60_000;
 
 /**
- * When a run completes on a Claude thread, waits until the window `idleCompactionWindow` names
- * (a minute after the turn near the limit, or shortly before the prompt cache expires) and sends
- * `/compact` as a visible T3 Code turn. A slot missed while the machine slept or the server was
- * stopped is made up when the server notices, one thread at a time.
+ * Sends `/compact` as a visible turn in the window `idleCompactionWindow` names, or at once when
+ * the scheduled task that sent the turn fires again after the cache expires. A slot missed while
+ * the machine slept or the server was stopped is made up later, one thread at a time.
  */
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -43,6 +44,29 @@ export const make = Effect.gen(function* () {
   // Each make-up resumes a large session and re-reads it uncached, so they run one at a time.
   const makeUps = yield* Semaphore.make(1);
   const makeUpRuns = new Map<MessageId, Deferred.Deferred<void>>();
+  const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
+
+  /** When the scheduled task that sent this run fires again in the same session, or null. */
+  const nextScheduledRunMs = Effect.fn("IdleCompactionService.nextScheduledRunMs")(function* (
+    threadId: ThreadId,
+    userMessageId: MessageId,
+  ) {
+    const message = (yield* projections.getMessagesById(threadId, [userMessageId])).get(
+      userMessageId,
+    );
+    if (message?.scheduledTaskId === undefined) return null;
+    const task = yield* scheduledTasks.findSettled(message.scheduledTaskId);
+    if (
+      task === null ||
+      !task.enabled ||
+      task.threadId !== threadId ||
+      scheduledTaskThreadMode(task) !== "continue" ||
+      task.nextRunAt === null
+    )
+      return null;
+    const nextRunMs = Date.parse(task.nextRunAt);
+    return Number.isFinite(nextRunMs) ? nextRunMs : null;
+  });
 
   const compactWhenDue = Effect.fn("IdleCompactionService.compactWhenDue")(
     function* (threadId: ThreadId, completedRunId: RunId, afterRestart = false) {
@@ -139,8 +163,32 @@ export const make = Effect.gen(function* () {
         ) {
           window = idleCompactionWindow(records, nowMs, mode, { compactNearLimit: false, makeUp });
         }
-        if (window?.runId !== runId) return;
-        if (nowMs < window.startMs) {
+        // The next scheduled run would miss the cache, so compact while it is warm.
+        const nextRunMs =
+          latestRun?.id === runId
+            ? yield* nextScheduledRunMs(threadId, latestRun.userMessageId)
+            : null;
+        const cacheSlot =
+          nextRunMs === null
+            ? null
+            : idleCompactionWindow(records, nowMs, "beforeCacheExpires", {
+                compactNearLimit: false,
+              });
+        const compactNow =
+          nextRunMs !== null &&
+          cacheSlot?.runId === runId &&
+          cacheSlot.reason === "beforeCacheExpires" &&
+          nextRunMs > cacheSlot.cacheExpiresMs;
+        // Dispatch treats the run as busy until its turn-end capture commits, and that commit
+        // reports the run again, with its checkpoint, before the capture effect settles.
+        if (
+          compactNow &&
+          !latestRun?.checkpointId &&
+          (yield* orchestrator.hasUnsettledCheckpointCapture(threadId))
+        )
+          return;
+        if (!compactNow && window?.runId !== runId) return;
+        if (!compactNow && window !== null && nowMs < window.startMs) {
           let wallMs = nowMs;
           while (wallMs < window.startMs) {
             yield* Effect.sleep(Duration.millis(Math.min(window.startMs - wallMs, CLOCK_CHECK_MS)));
@@ -150,7 +198,7 @@ export const make = Effect.gen(function* () {
           continue;
         }
         // Queued make-ups check again once it is their turn: the user may have sent meanwhile.
-        if (window.reason === "missedSlot" && !queued) {
+        if (!compactNow && window?.reason === "missedSlot" && !queued) {
           yield* makeUps.takeScoped(1);
           queued = true;
           continue;

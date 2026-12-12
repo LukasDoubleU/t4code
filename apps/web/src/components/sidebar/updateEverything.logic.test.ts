@@ -70,6 +70,11 @@ describe("resolveFleetTargetVersion", () => {
     expect(resolveFleetTargetVersion(offered, "0.1.15")).toBe(offered);
     expect(resolveFleetTargetVersion(offered, null)).toBe(offered);
   });
+
+  it("keeps a T4 build on its own release feed's version", () => {
+    expect(resolveFleetTargetVersion("0.1.17-t4.3", "0.1.17")).toBe("0.1.17-t4.3");
+    expect(resolveFleetTargetVersion("0.1.17-t4.3", "0.1.18")).toBe("0.1.17-t4.3");
+  });
 });
 
 describe("collectServerUpdateTargets", () => {

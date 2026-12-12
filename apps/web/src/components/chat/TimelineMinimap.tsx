@@ -116,7 +116,7 @@ export function TimelineMinimap({
 
   const moveActiveIndex = (delta: number) => {
     setActiveIndex((current) => {
-      const base = current ?? 0;
+      const base = current ?? currentMarkIndex ?? 0;
       return Math.max(0, Math.min(marks.length - 1, base + delta));
     });
   };

@@ -44,7 +44,7 @@ export const canCarrySession = (currentKey: string, targetKey: string): boolean 
 /** Claude Code's project folder for a cwd; it shortens paths over 200 characters with a hash. */
 export const claudeProjectFolder = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, "-");
 
-export const CARRY_FALLBACK_NOTICE = "Couldn't carry the session over; continued from a summary.";
+const CARRY_FALLBACK_NOTICE = "Couldn't carry the session over; continued from a summary.";
 
 export const CARRY_WORKFLOW_NOTE =
   "Note: this conversation moved to another Claude account, together with its workflow journals. Resume each workflow that did not finish with the Workflow tool's resumeFromRunId and its scriptPath instead of starting it over.";

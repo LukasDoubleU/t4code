@@ -11,7 +11,11 @@ import {
   type ServerConfig,
   type ServerSelfUpdateCapability,
 } from "@t3tools/contracts";
-import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import {
+  cliReleaseChannelOf,
+  desktopUpdateChannelOf,
+  isForkReleaseVersion,
+} from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import { msg, plural, part } from "gt-react";
 
@@ -85,12 +89,14 @@ export interface SkippedMachine {
 const UPDATE_ON_THAT_MACHINE = msg("update T3 Code on that machine");
 
 /** The registry can know a release this app's own check has not found yet. Only a newer release on
- * the app's track raises the version servers move to. */
+ * the app's track raises the version servers move to. The registry holds upstream's releases, so a
+ * T4 build keeps the version its own release feed offered. */
 export function resolveFleetTargetVersion(
   appTarget: string,
   registryVersion: string | null,
 ): string {
   return registryVersion !== null &&
+    !isForkReleaseVersion(appTarget) &&
     cliReleaseChannelOf(registryVersion) === cliReleaseChannelOf(appTarget) &&
     compareSemverVersions(registryVersion, appTarget) > 0
     ? registryVersion

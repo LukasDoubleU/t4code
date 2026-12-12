@@ -1,7 +1,11 @@
 import { msg, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
-import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import {
+  cliReleaseChannelOf,
+  desktopUpdateChannelOf,
+  isForkReleaseVersion,
+} from "@t3tools/shared/cliRelease";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Atom } from "effect/reactivity";
 
@@ -83,12 +87,14 @@ export function useUpdateEverything(
     updateState: updateStates[index]!,
   }));
   // Servers follow the registry only when this app updates in the same run, so they never move
-  // ahead of it. Preview builds have no registry track. A managed fleet can install from an update
-  // mirror that trails the registry, so it keeps the version this app found.
+  // ahead of it. Preview builds have no registry track, and the registry holds no T4 releases. A
+  // managed fleet can install from an update mirror that trails the registry, so it keeps the
+  // version this app found.
   const registry = useAtomValue(
     lookUpNewest &&
       localUpdateVersion !== null &&
       cliReleaseChannelOf(APP_VERSION) !== "preview" &&
+      !isForkReleaseVersion(APP_VERSION) &&
       machines.every((machine) => machine.serverConfig?.managedPolicy === undefined)
       ? npmReleaseAtom(desktopUpdateChannelOf(APP_VERSION))
       : noRegistryLookupAtom,

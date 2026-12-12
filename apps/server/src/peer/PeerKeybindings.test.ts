@@ -1,6 +1,9 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { type ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import {
+  type ExecutionEnvironmentDescriptor,
+  managedPolicyDeniedMessage,
+} from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -16,6 +19,7 @@ import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as PeerKeybindings from "./PeerKeybindings.ts";
 import * as PeerLinks from "./PeerLinks.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
@@ -43,8 +47,10 @@ const readJson = (filePath: string) =>
   });
 
 /** The laptop: its links, its own keybindings, and the copy between them. */
-const makeLaptop = Effect.gen(function* () {
-  const linking = yield* Layer.build(layerLinkingEnvironment(laptop));
+const makeLaptopWith = Effect.fn(function* (settings = ServerSettings.layerTest()) {
+  const linking = yield* Layer.build(
+    layerLinkingEnvironment(laptop, undefined, undefined, settings),
+  );
   const own = yield* Layer.build(
     Keybindings.layer.pipe(
       Layer.provideMerge(
@@ -66,6 +72,7 @@ const makeLaptop = Effect.gen(function* () {
     copy: Context.get(copying, PeerKeybindings.PeerKeybindings),
   };
 });
+const makeLaptop = makeLaptopWith();
 
 const boxRules = [
   { key: "mod+shift+k", command: "commandPalette.toggle" },
@@ -127,6 +134,28 @@ it.layer(NodeServices.layer)("PeerKeybindings", (it) => {
         expect(error).toMatchObject({ _tag: "PeerLinkError", reason: "incompatible" });
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+  );
+
+  it.effect("asks nothing while a managed policy turns linked environments off here", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const organization = "Example Corp";
+        const a = yield* makeLaptopWith(
+          ServerSettings.layerTest(
+            {},
+            { organization, lockedSettings: [], limits: { linkedEnvironments: false } },
+          ),
+        );
+        yield* writeJson(a.keybindingsConfigPath, laptopRules);
+        const error = yield* Effect.flip(a.copy.copy({ environmentId: box.environmentId }));
+        expect(error).toMatchObject({
+          _tag: "PeerLinkError",
+          reason: "disabled",
+          message: managedPolicyDeniedMessage(organization, "linked environments"),
+        });
+        expect(yield* readJson(a.keybindingsConfigPath)).toEqual(laptopRules);
+      }),
+    ),
   );
 
   it.effect("asks nothing for a machine this one does not link to", () =>

@@ -114,11 +114,16 @@ yourself, use **Check again** to send again.
 
 ## The thread menu
 
-Right-click a thread in the sidebar, or click its title in the header, to open its menu. On web
-and desktop it keeps the everyday actions on top: pin, rename, change the icon, settle, snooze,
-mark unread, and copy the thread's ID. The rest, such as **Regenerate title**, **Share with guest**,
-**Open memory**, **Fresh start**, **Auto-settle behavior**, **Archive thread**, and **Delete**, is
-under **More**.
+Right-click a thread in the sidebar to open its menu. It groups what you change about the
+thread's place (pin, snooze, settle, Background), then the threads and files it leads to (a
+topic, the thread a fresh start continued, its memory), then editing (rename, icon, title,
+**Organize**), then handing it off and copying (**Hand off**, **Copy**, **Copy thread ID**), and
+last **Archive** and **Delete**.
+
+Click the thread's title in the header for its full menu. It keeps the everyday actions on top:
+pin, rename, change the icon, settle, snooze, mark unread, and copy the thread's ID. The rest, such
+as **Regenerate title**, **Share with guest**, **Open memory**, **Fresh start**, **Auto-settle
+behavior**, **At the usage limit**, **Archive thread**, and **Delete**, is under **More**.
 
 ### Give a thread its own icon
 
@@ -461,8 +466,8 @@ resumed after it closed. Your own messages count as resuming, and so does a
 message an agent sends with `t3_thread_send` or `t3 thread send`. A turn that finished
 background work or a pull request watch starts on its own does not.
 
-To keep one thread out of the settled shelf no matter how long it sits idle, open its menu,
-choose **Auto-settle behavior**, and pick **Never**. The current option is checked. Pick
+To keep one thread out of the settled shelf no matter how long it sits idle, click its title in
+the header, choose **More → Auto-settle behavior**, and pick **Never**. The current option is checked. Pick
 **Follow settings** to return to the rules in **Settings → Threads**. While those rules are off,
 a thread on **Follow settings** does not settle automatically either. Manual settle, snooze, and
 archive still work while it is set to **Never**.
@@ -519,7 +524,7 @@ and copying a thread reference. A copied reference uses the thread's pull reques
 link when available, otherwise a link to the thread, which opens it from anywhere
 you paste it and pastes into a composer as a thread chip (see
 [sharing a thread](./prompt-links.md#share-a-thread)). To copy the thread even
-when it has a PR, choose **More → Copy → Thread** from its context menu, or **Copy
+when it has a PR, choose **Copy → Thread link** from its sidebar menu, or **Copy
 thread** from its long-press menu on mobile.
 **Copy thread ID** copies the bare ID for scripts and the `t3` CLI. See
 [keybindings](./keybindings.md) for custom configuration.

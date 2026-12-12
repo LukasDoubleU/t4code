@@ -717,7 +717,7 @@ it.effect("ends a forwarded wait when a message reaches the waiting thread here"
         .call("thread:laptop-full", "t3_thread_wait", {
           environmentId: box.environmentId,
           threadId: boxThread,
-          timeoutMs: 600_000,
+          timeoutMs: 45_000,
         })
         .pipe(Effect.forkChild);
       // Another thread here answers while the wait is held there.

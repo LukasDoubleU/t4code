@@ -762,6 +762,7 @@ describe("IdleCompactionService", () => {
         getThread: (id) => Effect.sync(() => thread(id).thread),
         getIdleCompactionCandidates: () =>
           Effect.succeed(options.candidates.map((id) => ({ threadId: id, runId }))),
+        getMessagesById: () => Effect.succeed(new Map()),
         getThreadRecords: (id) =>
           Effect.sync(() => {
             Queue.offerUnsafe(reads, id);

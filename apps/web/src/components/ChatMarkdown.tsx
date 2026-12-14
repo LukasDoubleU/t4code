@@ -1282,6 +1282,14 @@ function markdownHeadingRenderer(level: 1 | 2 | 3 | 4 | 5 | 6) {
   };
 }
 
+// A double click selects a whole inline code span, so a command or path copies without dragging.
+function selectWholeInlineCode(event: { target: EventTarget }) {
+  if (!(event.target instanceof Element)) return;
+  const code = event.target.closest("code");
+  if (!code || code.closest("pre, a, button")) return;
+  window.getSelection()?.selectAllChildren(code);
+}
+
 function MarkdownCode({
   node,
   children,
@@ -2404,6 +2412,7 @@ function ChatMarkdown({
         componentState.isStreaming && (!remounted || text !== textAtMount) ? "" : undefined
       }
       onCopy={handleCopy}
+      onDoubleClick={selectWholeInlineCode}
     >
       <ChatMarkdownRendererContext value={componentState}>
         {blocks.map((source, index) => (

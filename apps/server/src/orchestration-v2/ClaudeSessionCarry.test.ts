@@ -364,7 +364,12 @@ const prepare = Effect.fn("prepare")(function* (input: {
     providerThread,
     cwd,
   });
-  return { result, target: yield* readTree(homes.b) };
+  const startedElsewhere = yield* carry.startedOnAnotherAccount({
+    attempts: input.attempts,
+    run: run("3", accountB),
+    providerThread,
+  });
+  return { result, startedElsewhere, target: yield* readTree(homes.b) };
 });
 
 const claudeHomes = { [accountA]: "claude:home:{a}", [accountB]: "claude:home:{b}" };
@@ -438,6 +443,31 @@ it.layer(NodeServices.layer)("prepareResume", (it) => {
         });
         assert.equal(result.type, expected);
       }).pipe(Effect.scoped),
+  );
+
+  // Claude Code keeps the first account as the session's owner, so every later resume needs it.
+  it.effect.each([
+    { name: "first ran on the old account", attempts: [attempt("1", accountA, 1)], expected: true },
+    {
+      name: "already resumed on the new account",
+      attempts: [attempt("1", accountA, 1), attempt("2", accountB, 2)],
+      expected: true,
+    },
+    { name: "first ran on this account", attempts: [attempt("1", accountB, 1)], expected: false },
+    {
+      name: "moved back to its first account",
+      attempts: [attempt("1", accountB, 1), attempt("2", accountA, 2)],
+      expected: false,
+    },
+  ])("treats a session that $name as carried: $expected", ({ attempts, expected }) =>
+    Effect.gen(function* () {
+      const { startedElsewhere } = yield* prepare({
+        keys: claudeHomes,
+        attempts,
+        runs: [],
+      });
+      assert.equal(startedElsewhere, expected);
+    }).pipe(Effect.scoped),
   );
 
   it.effect("reads the home from a Claude continuation key", () =>

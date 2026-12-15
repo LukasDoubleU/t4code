@@ -22,7 +22,7 @@ CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 
 Add a second Claude instance in **Settings → Providers** (or **Add Claude account** on mobile) pointing **CLAUDE_CONFIG_DIR path** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
 
-- A thread that moves to an instance with another config directory keeps its Claude session: once the old instance's Claude process has ended, T3 copies the session, with its subagents and workflow journals, into the new directory and continues it there. The old directory keeps its copy. If the copy can't be made, the thread continues from a summary and says so.
+- A thread that moves to an instance with another config directory keeps its Claude session: once the old instance's Claude process has ended, T3 copies the session, with its subagents and workflow journals, into the new directory and continues it there. The old directory keeps its copy. If the copy can't be made, or Claude Code won't continue the session on the new account, the thread continues from a summary and says so.
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 

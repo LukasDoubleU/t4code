@@ -876,6 +876,8 @@ export interface ProviderAdapterV2SessionRuntime {
     readonly importedNativeSession?: boolean;
     /** The run this load is for, when it continues a run a server restart cut off. */
     readonly restartContinuationRunId?: RunId;
+    /** The native session started on another account of this provider and was copied here. */
+    readonly carriedFromAnotherAccount?: boolean;
   }) => Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapterV2Error>;
   /**
    * Stops what a restart load keeps running for `runId`, once that run ended for good before

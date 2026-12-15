@@ -454,6 +454,8 @@ const CLAUDE_ROOT_REFUSAL =
   "--dangerously-skip-permissions cannot be used with root/sudo privileges for security reasons";
 // Claude Code's answer to a --resume whose session store is gone, as a result error and on stderr.
 const CLAUDE_CONVERSATION_NOT_FOUND = "No conversation found with session ID:";
+// Claude Code's refusal, on stderr, to resume a session another account started.
+const CLAUDE_ACCOUNT_SWITCH_REFUSAL = "This session was started with another account";
 
 // fd 4 gates the launch until the server has recorded the process it is about to become.
 // The shell enters the cwd itself: as a native cwd, a mount that hangs chdir freezes the server.
@@ -1049,6 +1051,17 @@ export class ClaudeConversationNotFoundError extends Schema.TaggedError<ClaudeCo
   }
 }
 
+export class ClaudeAccountSwitchRefusedError extends Schema.TaggedError<ClaudeAccountSwitchRefusedError>()(
+  "ClaudeAccountSwitchRefusedError",
+  {
+    cause: Schema.Defect(),
+  },
+) {
+  override get message(): string {
+    return "Claude Code refused to continue this conversation on this account. Send the message again to continue in a new Claude session with this thread's history.";
+  }
+}
+
 export class ClaudeCodeStartupExitError extends Schema.TaggedError<ClaudeCodeStartupExitError>()(
   "ClaudeCodeStartupExitError",
   {
@@ -1165,6 +1178,13 @@ const isClaudeConversationNotFound = (cause: Cause.Cause<ClaudeAgentSdkQueryRunn
     isClaudeAgentSdkQueryRunnerError(error) &&
     Predicate.isTagged(error.cause, "ClaudeConversationNotFoundError")
   );
+};
+const claudeAccountSwitchRefusal = (cause: Cause.Cause<ClaudeAgentSdkQueryRunnerError>) => {
+  const error = Cause.squash(cause);
+  return isClaudeAgentSdkQueryRunnerError(error) &&
+    Predicate.isTagged(error.cause, "ClaudeAccountSwitchRefusedError")
+    ? error.cause
+    : undefined;
 };
 const isClaudeMcpRegistrationTimeoutError = Schema.is(ClaudeMcpRegistrationTimeoutError);
 const isProviderAdapterRuntimeRequestResponseError = Schema.is(
@@ -2245,13 +2265,15 @@ export const layerQueryRunner: Layer.Layer<
                     : conversationMissing ||
                         (!answered && stderrTail.includes(CLAUDE_CONVERSATION_NOT_FOUND))
                       ? new ClaudeConversationNotFoundError({ cause })
-                      : startupExit !== undefined
-                        ? new ClaudeCodeStartupExitError({
-                            status: startupExit.status,
-                            guidance: providerProcessExitGuidance(stderrTail),
-                            cause,
-                          })
-                        : cause,
+                      : !answered && stderrTail.includes(CLAUDE_ACCOUNT_SWITCH_REFUSAL)
+                        ? new ClaudeAccountSwitchRefusedError({ cause })
+                        : startupExit !== undefined
+                          ? new ClaudeCodeStartupExitError({
+                              status: startupExit.status,
+                              guidance: providerProcessExitGuidance(stderrTail),
+                              cause,
+                            })
+                          : cause,
                   "fromAsyncIterable",
                 );
               }),
@@ -2838,6 +2860,8 @@ export function makeClaudeQueryOptions(input: {
   readonly title?: string;
   readonly resume: boolean;
   readonly resumeSessionAt?: string;
+  /** The session started on another account; Claude Code resumes it only when told so. */
+  readonly allowAccountSwitch?: boolean;
   readonly cwd: string | null;
   /** The thread's other folders: listed in the system prompt and granted as directories. */
   readonly workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"];
@@ -2900,6 +2924,7 @@ export function makeClaudeQueryOptions(input: {
     input.settings === undefined ? [] : claudeLaunchArgPluginDirectories(input.settings.launchArgs);
   // A bare --plugin-dir still reaches Claude, which reports the missing path.
   if (launchArgPluginDir === null) extraArgs["plugin-dir"] = null;
+  if (input.resume && input.allowAccountSwitch === true) extraArgs["allow-account-switch"] = null;
   const threadIdentity: ClaudeAgentSdkThreadIdentity = input.resume
     ? { resume: input.nativeThreadId }
     : { sessionId: input.nativeThreadId };
@@ -5832,6 +5857,9 @@ const CLAUDE_UNSUPPORTED_VERSION_ERROR =
 // Claude Code restores a resumed session's model ledger from this version on; earlier ones
 // restart it at zero per process (the claude_idle_resume recording, 2.1.111).
 const CLAUDE_RESUME_RESTORES_MODEL_LEDGER_VERSION = "2.1.280";
+// Claude Code refuses a session another account started from this version on, unless told the
+// switch is intended. Older versions resume it as is and may not know the flag.
+const CLAUDE_ACCOUNT_SWITCH_GUARD_VERSION = "2.1.347";
 
 function claudeResumeRestoresModelLedger(version: string | undefined): boolean {
   return (
@@ -6777,6 +6805,8 @@ export interface ClaudeAdapterV2Options {
     ) => Effect.Effect<void>;
   };
   readonly installationGate?: ProviderInstallationGate.ProviderInstallationGate["Service"];
+  /** The installed Claude Code version, when known. */
+  readonly readCliVersion?: Effect.Effect<string | undefined>;
 }
 
 export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
@@ -6835,6 +6865,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
   // Sessions Claude Code reported gone on resume; resumeThread fails them into a fresh session.
   // Adapter-wide because an idle provider session closes before the user resends.
   const missingNativeThreads = new Set<string>();
+  // Sessions carried here from another account: every resume of one passes --allow-account-switch.
+  const carriedNativeThreads = new Set<string>();
   const resolveBypassAvailability = (cwd: string | null) =>
     resolveClaudeModeAvailability({
       settings: adapterOptions.settings,
@@ -15519,6 +15551,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             title: turnInput.appThread.title,
             resume: shouldResume,
             ...(resumeSessionAt === undefined ? {} : { resumeSessionAt }),
+            allowAccountSwitch:
+              carriedNativeThreads.has(nativeThreadId) &&
+              (yield* (adapterOptions.readCliVersion ?? Effect.undefined).pipe(
+                Effect.map(
+                  (version) =>
+                    version !== undefined &&
+                    compareSemverVersions(version, CLAUDE_ACCOUNT_SWITCH_GUARD_VERSION) >= 0,
+                ),
+              )),
             cwd: turnInput.runtimePolicy.cwd,
             ...(turnInput.runtimePolicy.workspace === undefined
               ? {}
@@ -15808,7 +15849,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               Effect.fnUntraced(function* (exit: ClaudeQueryStreamExit) {
                 if (exit._tag === "Failure") {
                   context.exitCause = exit.cause;
-                  if (isClaudeConversationNotFound(exit.cause)) {
+                  if (
+                    isClaudeConversationNotFound(exit.cause) ||
+                    claudeAccountSwitchRefusal(exit.cause) !== undefined
+                  ) {
                     missingNativeThreads.add(context.nativeThreadId);
                   }
                 }
@@ -16119,7 +16163,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   detail: CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
                   ...(querySession.exitCause === undefined
                     ? {}
-                    : { cause: querySession.exitCause }),
+                    : {
+                        // Named, so turn start can recover the refused session from a summary.
+                        cause:
+                          claudeAccountSwitchRefusal(querySession.exitCause) ??
+                          querySession.exitCause,
+                      }),
                 });
               }
               if (
@@ -17305,9 +17354,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             function* (threadInput: {
               readonly providerThread: OrchestrationV2ProviderThread;
               readonly importedNativeSession?: boolean;
+              readonly carriedFromAnotherAccount?: boolean;
             }) {
               const nativeThreadId = threadInput.providerThread.nativeThreadRef?.nativeId;
               if (nativeThreadId !== undefined && nativeThreadId !== null) {
+                if (threadInput.carriedFromAnotherAccount === true) {
+                  carriedNativeThreads.add(nativeThreadId);
+                } else {
+                  carriedNativeThreads.delete(nativeThreadId);
+                }
                 const recordedTitle = threadInput.providerThread.nativeMetadata?.title;
                 if (recordedTitle !== undefined && recordedTitle !== null) {
                   appliedSessionTitles.set(nativeThreadId, recordedTitle);
@@ -18013,7 +18068,12 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
     hooks: Pick<
       ClaudeAdapterV2Options,
-      "scopedLimitNames" | "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
+      | "scopedLimitNames"
+      | "onUsageLimits"
+      | "onSessionInit"
+      | "modelCatalog"
+      | "routeModelCatalog"
+      | "readCliVersion"
     > = {},
   ) {
     const { instanceId, environment, enabled, config } = input;

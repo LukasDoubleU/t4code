@@ -338,9 +338,15 @@ const ACP_CONNECTION_LOST_TAGS = [
   "AcpInputStreamEndedError",
 ] as const;
 
+// Claude Code would not resume a session another account started, as for a carried session.
+const accountSwitchRefused = (error: unknown): boolean =>
+  Predicate.isTagged(error, "ClaudeAccountSwitchRefusedError") ||
+  (Predicate.hasProperty(error, "cause") && accountSwitchRefused(error.cause));
+
 const nativeSessionLoadFailed = (error: unknown): boolean =>
   (isAcpRequestError(error) && NATIVE_SESSION_LOAD_METHODS.has(error.method)) ||
   ACP_CONNECTION_LOST_TAGS.some((tag) => Predicate.isTagged(error, tag)) ||
+  accountSwitchRefused(error) ||
   (Predicate.hasProperty(error, "cause") && nativeSessionLoadFailed(error.cause));
 
 /**
@@ -2453,6 +2459,7 @@ export const layer: Layer.Layer<
             handoff.delivery?.nativeThreadId === providerThread.nativeThreadRef?.nativeId &&
             handoff.delivery?.status === "pending",
         );
+        let carriedFromAnotherAccount = false;
         if (Option.isSome(sessionCarry)) {
           carry = yield* sessionCarry.value.prepareResume({
             threadId: projection.thread.id,
@@ -2460,6 +2467,11 @@ export const layer: Layer.Layer<
             run,
             providerThread,
             cwd: resolvedRuntimePolicy.cwd ?? null,
+          });
+          carriedFromAnotherAccount = yield* sessionCarry.value.startedOnAnotherAccount({
+            attempts: projection.attempts,
+            run,
+            providerThread,
           });
         }
         const readRejectedHistory = Effect.gen(function* () {
@@ -2593,6 +2605,7 @@ export const layer: Layer.Layer<
                 ...(run.restartContinuationOfRunId === undefined
                   ? {}
                   : { restartContinuationRunId: run.id }),
+                ...(carriedFromAnotherAccount ? { carriedFromAnotherAccount } : {}),
               }),
         );
         if (resumed._tag === "Success" && nativeSessionLacksKeptTurns) {
@@ -3272,6 +3285,19 @@ export const layer: Layer.Layer<
             expectedStatus: "running",
             events: [
               ...recoveryEventList,
+              ...(accountSwitchRefused(error)
+                ? [
+                    ClaudeSessionCarry.fallbackNoticeEvent({
+                      id: yield* idAllocator.allocate.event({ threadId: projection.thread.id }),
+                      itemId: idAllocator.derive.runSignalTurnItem({
+                        runId: run.id,
+                        signal: "notice:session-carry",
+                      }),
+                      run,
+                      occurredAt: recoveredThread.updatedAt,
+                    }),
+                  ]
+                : []),
               ...(yield* Effect.forEach(
                 [
                   ...(turnItem === undefined
@@ -3312,7 +3338,12 @@ export const layer: Layer.Layer<
             deliveredItemIds: freshContext.deliveredItemIds,
             retryHandoff: yield* prepareRetryHandoff(freshContext),
           };
-          yield* startWithHandoffs({ ...turnInput, providerThread: recoveredThread });
+          // The fresh session holds no turns yet, so Claude starts it rather than resuming it.
+          yield* startWithHandoffs({
+            ...turnInput,
+            providerThread: recoveredThread,
+            nativeThreadHasTurns: false,
+          });
           return recoveredThread;
         },
         Effect.mapError((cause) =>

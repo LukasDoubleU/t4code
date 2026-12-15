@@ -367,6 +367,20 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.isNull(bare.extraArgs?.["plugin-dir"]);
   });
 
+  it("tells Claude Code an account switch is intended only when it resumes a carried session", () => {
+    const accountSwitch = (resume: boolean, allowAccountSwitch: boolean) =>
+      ClaudeAdapterV2.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-carried",
+        resume,
+        allowAccountSwitch,
+        cwd: "/workspace",
+      }).extraArgs?.["allow-account-switch"];
+    assert.isNull(accountSwitch(true, true));
+    assert.isUndefined(accountSwitch(true, false));
+    assert.isUndefined(accountSwitch(false, true));
+  });
+
   it("makes a resumed Claude session wait for its MCP servers before the first request", () => {
     const appThread = {
       lineage: {

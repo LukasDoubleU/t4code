@@ -151,6 +151,24 @@ export function planCarry<Run extends CarryRun>(input: {
     : NONE;
 }
 
+/**
+ * The account whose turn first ran the session. Claude Code keeps it as the session's owner, even
+ * after a resume on another account, and refuses that resume unless told the switch is intended.
+ */
+function sessionOrigin(input: {
+  readonly attempts: ReadonlyArray<CarryAttempt>;
+  readonly sessionId: string;
+}): ProviderInstanceId | undefined {
+  let first: { readonly at: DateTime.Utc; readonly instance: ProviderInstanceId } | undefined;
+  for (const attempt of input.attempts) {
+    if (attempt.startedAt === null || attempt.nativeThreadId !== input.sessionId) continue;
+    if (first === undefined || DateTime.isLessThan(attempt.startedAt, first.at)) {
+      first = { at: attempt.startedAt, instance: attempt.providerInstanceId };
+    }
+  }
+  return first?.instance;
+}
+
 /** Session folders reach gigabytes, so files are compared a chunk at a time and never read whole. */
 export const CARRY_CHUNK_BYTES = 1024 * 1024;
 
@@ -312,6 +330,12 @@ export interface ClaudeSessionCarryShape {
     readonly providerThread: Pick<OrchestrationV2ProviderThread, "nativeThreadRef">;
     readonly cwd: string | null;
   }) => Effect.Effect<SessionCarry>;
+  /** The session a turn resumes started on another Claude account and was carried here. */
+  readonly startedOnAnotherAccount: (input: {
+    readonly attempts: ReadonlyArray<OrchestrationV2RunAttempt>;
+    readonly run: Pick<OrchestrationV2Run, "providerInstanceId">;
+    readonly providerThread: Pick<OrchestrationV2ProviderThread, "nativeThreadRef">;
+  }) => Effect.Effect<boolean>;
 }
 
 export class ClaudeSessionCarry extends Context.Service<
@@ -407,6 +431,18 @@ export const layer = Layer.effect(
       ),
     );
 
-    return ClaudeSessionCarry.of({ prepareResume });
+    const startedOnAnotherAccount: ClaudeSessionCarryShape["startedOnAnotherAccount"] = Effect.fn(
+      "ClaudeSessionCarry.startedOnAnotherAccount",
+    )(function* (input) {
+      const sessionId = input.providerThread.nativeThreadRef?.nativeId;
+      if (sessionId == null) return false;
+      const origin = sessionOrigin({ attempts: input.attempts, sessionId });
+      if (origin === undefined || origin === input.run.providerInstanceId) return false;
+      const target = yield* homeOf(input.run.providerInstanceId);
+      // An account removed since still was another one, unless it shared this home.
+      return target !== null && (yield* homeOf(origin)) !== target;
+    });
+
+    return ClaudeSessionCarry.of({ prepareResume, startedOnAnotherAccount });
   }),
 );

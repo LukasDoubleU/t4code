@@ -48,6 +48,8 @@ const CLAUDE_AUTH_METHODS: ReadonlyArray<ProviderAuthMethod> = [
 ];
 
 const STATUS_TIMEOUT = "30 seconds";
+// Redeeming a pasted code takes seconds; past this the CLI is stuck, so the page should not wait.
+const CODE_REDEEM_TIMEOUT = "60 seconds";
 const MAX_URL_LENGTH = 16_384;
 const MAX_CODE_LENGTH = 4_096;
 const SIGN_IN_HOSTS = /(?:^|\.)(?:claude\.ai|claude\.com|anthropic\.com)$/u;
@@ -209,8 +211,9 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       changePending = false;
       return options.onChanged;
     });
-    // Added before the spawn, so closing the scope stops the CLI first.
-    yield* Effect.addFinalizer(() => reportChange);
+    // Added before the spawn, so closing the scope stops the CLI first. Detached: a cancel still
+    // re-probes, but an instance being torn down does not wait out a probe of itself.
+    yield* Effect.addFinalizer(() => Effect.forkDetach(reportChange));
     const child = yield* spawnClaude(["auth", "login", `--${methodId}`], env, directory).pipe(
       Effect.mapError((cause) => failure("start", "Could not start Claude Code sign-in.", cause)),
     );
@@ -255,6 +258,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       stoppedEarly,
     );
     let submitted = false;
+    const codeSent = yield* Deferred.make<void>();
     yield* context.setInteraction(
       {
         type: "browser",
@@ -284,11 +288,30 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
             }
             submitted = true;
             yield* Queue.offer(stdin, `${code}\n`);
+            yield* Deferred.succeed(codeSent, undefined);
             yield* context.verifying;
           }),
     );
 
-    const exitCode = yield* Fiber.join(exited);
+    const exitCode = yield* Effect.raceFirst(
+      Fiber.join(exited),
+      Deferred.await(codeSent).pipe(
+        Effect.andThen(
+          Fiber.join(exited).pipe(
+            Effect.timeoutOrElse({
+              duration: CODE_REDEEM_TIMEOUT,
+              orElse: () =>
+                Effect.fail(
+                  failure(
+                    "complete",
+                    "Claude Code did not finish sign-in within a minute of receiving the code. Start sign-in again, or run `claude auth login` in a terminal on the server.",
+                  ),
+                ),
+            }),
+          ),
+        ),
+      ),
+    );
     yield* context.verifying;
     // The CLI may have changed the sign-in even when a check below fails.
     yield* reportChange;

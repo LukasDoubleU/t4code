@@ -38,6 +38,11 @@ export interface ProviderAuthFlowContext {
 
 const isSetupError = Schema.is(ProviderSetupError);
 
+const STOPPED_BY_CLOSE =
+  "Sign-in stopped because this provider restarted, for example after a settings change. Start again.";
+// A rebuilt instance gets a new controller; this tells it that the previous one dropped a sign-in.
+const stoppedByClose = new Set<ProviderInstanceId>();
+
 interface Flow {
   readonly id: string;
   readonly owner: string;
@@ -90,7 +95,12 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
     interaction: null,
     credentialOwner: options.credentialBinding.owner,
   };
-  const snapshot = yield* SubscriptionRef.make({ owner: null as string | null, state: empty });
+  const snapshot = yield* SubscriptionRef.make({
+    owner: null as string | null,
+    state: stoppedByClose.delete(options.instanceId)
+      ? { ...empty, phase: "failed" as const, message: STOPPED_BY_CLOSE }
+      : empty,
+  });
   let active: Flow | undefined;
   let operation: "idle" | "auth" | "stopping" | "closed" = "idle";
   const sessions = new Set<Scope.Closeable>();
@@ -532,8 +542,19 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
   };
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {
+      const running = operation === "auth";
       operation = "closed";
       const flow = active;
+      if (flow && running) {
+        yield* publish(flow, {
+          phase: "failed",
+          interaction: null,
+          authorizationUrl: null,
+          expiresAt: null,
+          message: STOPPED_BY_CLOSE,
+        });
+        stoppedByClose.add(options.instanceId);
+      }
       active = undefined;
       if (flow?.responseFiber) yield* Fiber.interrupt(flow.responseFiber);
       if (flow?.fiber) yield* Fiber.interrupt(flow.fiber);

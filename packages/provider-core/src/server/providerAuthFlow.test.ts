@@ -387,6 +387,41 @@ it.effect("rebuilding a controller leaves sessions it admitted to their owners",
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
+it.effect("a controller closed mid sign-in reports the stop, also to its replacement", () =>
+  Effect.gen(function* () {
+    const rebuiltId = ProviderInstanceId.make("auth-flow-rebuilt");
+    const make = ProviderAuthFlow.make({
+      instanceId: rebuiltId,
+      credentialBinding: { owner: "provider", key: "rebuilt" },
+      methods: Effect.succeed([method]),
+      authenticate: (_, context) => context.verifying.pipe(Effect.andThen(Effect.never)),
+      logout: Effect.void,
+    });
+    const scope = yield* Scope.make();
+    const closing = yield* make.pipe(Effect.provideService(Scope.Scope, scope));
+    const states: Array<ProviderAuthState> = [];
+    const watcher = yield* closing.subscribe("owner").pipe(
+      Stream.runForEach((state) => Effect.sync(() => states.push(state))),
+      Effect.forkChild,
+    );
+    yield* closing.start("owner");
+    yield* closing.subscribe("owner").pipe(
+      Stream.filter((state) => state.phase === "verifying"),
+      Stream.runHead,
+    );
+    yield* Scope.close(scope, Exit.void);
+    yield* Effect.yieldNow;
+    yield* Fiber.interrupt(watcher);
+    assert.strictEqual(states.at(-1)?.phase, "failed");
+    assert.include(states.at(-1)?.message, "restarted");
+
+    const replacement = yield* make;
+    const initial = yield* replacement.subscribe("owner").pipe(Stream.runHead);
+    assert.strictEqual(Option.getOrThrow(initial).phase, "failed");
+    assert.strictEqual((yield* replacement.start("owner")).phase, "starting");
+  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
 it.effect("profile import stops owned sessions and gates access until credentials are saved", () =>
   Effect.gen(function* () {
     const controller = yield* ProviderAuthFlow.make({

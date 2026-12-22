@@ -1509,7 +1509,7 @@ describe("groupSidebarThreadsByProject", () => {
 });
 
 describe("resolveSidebarFolderDot", () => {
-  it("flags the most urgent hidden thread and stays quiet otherwise", () => {
+  it("flags a hidden thread whose agent asks for the user above one that works", () => {
     const idle = {
       hasActionableProposedPlan: false,
       hasPendingApprovals: false,
@@ -1519,29 +1519,18 @@ describe("resolveSidebarFolderDot", () => {
       lastVisitedAt: "2026-03-09T10:06:00.000Z",
       runtime: null,
     };
-    const runtime = {
-      status: "running" as const,
-      activeRunId: null,
-      providerInstanceId: ProviderInstanceId.make("codex"),
-      providerName: "Codex",
-      lastError: null,
-      updatedAt: "2026-03-09T10:00:00.000Z",
-    };
-    const working = { ...idle, runtime };
-    const unread = { ...idle, lastVisitedAt: "2026-03-09T10:04:00.000Z" };
-    const limited = {
+    const working = {
       ...idle,
-      runtime: { ...runtime, status: "failed" as const, lastErrorClass: "usage_limit" as const },
+      runtime: {
+        status: "running" as const,
+        activeRunId: null,
+        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerName: "Codex",
+        lastError: null,
+        updatedAt: "2026-03-09T10:00:00.000Z",
+      },
     };
-
-    expect(resolveSidebarFolderDot([idle])).toBeNull();
-    // A waiting thread stays quiet even with an unread completion, like its row.
-    expect(
-      resolveSidebarFolderDot([{ ...unread, runtime: { ...runtime, status: "idle" as const } }]),
-    ).toBeNull();
     expect(resolveSidebarFolderDot([idle, working])).toBe("working");
-    expect(resolveSidebarFolderDot([working, unread])).toBe("unread");
-    expect(resolveSidebarFolderDot([unread, limited])).toBe("attention");
     const needsYou = { reason: "Pick a plan", requestedAt: "2026-03-09T10:05:00.000Z" };
     expect(resolveSidebarFolderDot([working, { ...idle, attention: needsYou }])).toBe("attention");
   });

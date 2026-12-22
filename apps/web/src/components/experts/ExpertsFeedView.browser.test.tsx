@@ -39,7 +39,7 @@ vi.mock(import("@effect/atom-react"), async (original) => {
 });
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
-  useThreadShells: () => mocks.threads,
+  useVisibleThreadShells: () => mocks.threads,
   useDelegatedUnderParent: () => new Set<string>(),
   useServerConfigs: () => new Map(),
   useProject: () => null,

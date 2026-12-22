@@ -77,6 +77,7 @@ describe("buildThreadActionMenuItems", () => {
       "regenerate-title",
       "auto-settle",
       "account-failover",
+      "copy-thread",
       "copy",
       "project-settings",
       "archive",
@@ -84,7 +85,6 @@ describe("buildThreadActionMenuItems", () => {
     ]);
     const more = buildThreadActionMenuItems(state).find((item) => item.id === "more");
     expect(more?.children?.find((item) => item.id === "copy")?.children?.map((c) => c.id)).toEqual([
-      "copy-thread",
       "copy-branch",
       "copy-path",
     ]);

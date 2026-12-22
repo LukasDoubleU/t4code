@@ -266,6 +266,8 @@ function makeIdleCompactionRuntime(input: {
             const store = yield* ProjectionStore.ProjectionStoreV2;
             return ProjectionStore.ProjectionStoreV2.of({
               ...store,
+              // Only the turn's end is under test here, not the scan after a restart.
+              getIdleCompactionCandidates: () => Effect.succeed([]),
               getThreadRecords: (targetThreadId, fields, options) => {
                 input.onHistoryRead?.();
                 return store.getThreadRecords(targetThreadId, fields, options);
@@ -496,14 +498,14 @@ describe("IdleCompactionService", () => {
                 {
                   ...latestTurn,
                   id: ProviderTurnId.make("provider-turn-0"),
-                  ordinal: 0,
+                  ordinal: 1,
                   tokenUsage: {
                     ...latestTurn.tokenUsage!,
                     usedTokens: 900_000,
                     updatedAt: DateTime.formatIso(at(-2 * MINUTE_MS)),
                   },
                 },
-                latestTurn,
+                { ...latestTurn, ordinal: 2 },
               ]
             : base.providerTurns,
           providerThreads: base.providerThreads.map((thread) => ({
@@ -562,7 +564,8 @@ describe("IdleCompactionService", () => {
           yield* sink.write({ events: seedEventsFromRecords(data, "eligible") });
           const service = yield* IdleCompactionService.make;
           yield* service.start();
-          yield* Effect.yieldNow;
+          // Without the scan, only the event starts the timer: let the stream subscribe first.
+          for (let index = 0; index < 50; index++) yield* Effect.yieldNow;
           yield* sink.write({
             events: [
               {
@@ -898,6 +901,7 @@ describe("IdleCompactionService", () => {
     const dependencies = Layer.mergeAll(
       Layer.mock(Orchestrator.OrchestratorV2)({
         streamDomainEvents: Stream.fromQueue(events),
+        hasUnsettledCheckpointCapture: () => Effect.succeed(false),
         dispatch: (command) =>
           Effect.sync(() => {
             if (command.type === "message.dispatch") {

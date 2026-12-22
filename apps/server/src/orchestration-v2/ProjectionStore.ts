@@ -878,11 +878,6 @@ export interface ProjectionStoreV2Shape {
     ReadonlyArray<ThreadId>,
     ProjectionStoreV2Error
   >;
-  /** Provider instances with a started, unfinished run, silent ones such as idle compaction included. */
-  readonly listInstancesWithActiveRuns: () => Effect.Effect<
-    ReadonlyArray<ProviderInstanceId>,
-    ProjectionStoreV2Error
-  >;
   /** Threads that are not deleted, archived ones included. */
   readonly countThreads: () => Effect.Effect<number, ProjectionStoreV2Error>;
   readonly findWelcomeThreadId: (
@@ -13319,24 +13314,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.mapError(shellSnapshotReadError),
     );
 
-    const listInstancesWithActiveRuns = Effect.fn("ProjectionStore.listInstancesWithActiveRuns")(
-      function* () {
-        // The status list matches the partial index, so only unfinished runs are read.
-        const rows = yield* sql<{ readonly instance_id: string | null }>`
-        SELECT DISTINCT COALESCE(r.provider_instance_id, t.provider_instance_id) AS instance_id
-        FROM orchestration_v2_projection_runs r
-          INDEXED BY orchestration_v2_projection_runs_recovery_idx
-        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
-        WHERE r.status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
-          AND r.status <> 'queued'
-      `;
-        return rows.flatMap((row) =>
-          row.instance_id === null ? [] : [ProviderInstanceId.make(row.instance_id)],
-        );
-      },
-      Effect.mapError(shellSnapshotReadError),
-    );
-
     const findAppOwnedTaskThreadId: ProjectionStoreV2Shape["findAppOwnedTaskThreadId"] = (taskId) =>
       sql<{ readonly thread_id: string }>`SELECT thread_id
         FROM orchestration_v2_projection_subagents
@@ -13671,7 +13648,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getPullRequestSnapshot: readOnReader(getPullRequestSnapshot),
       getPendingHandoffSnapshot: readOnReader(getPendingHandoffSnapshot),
       listActiveSubagentThreadIds: readOnReader(listActiveSubagentThreadIds),
-      listInstancesWithActiveRuns: readOnReader(listInstancesWithActiveRuns),
       countThreads: readOnReader(countThreads),
       findWelcomeThreadId: readOnReader(findWelcomeThreadId),
       listActiveShellIndex: readOnReader(listActiveShellIndex),

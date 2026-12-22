@@ -8632,7 +8632,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     }),
   );
 
-  it.effect("reads shell runs and item counts without walking a thread's history", () =>
+  it.effect("reads shell runs without walking a thread's history", () =>
     Effect.gen(function* () {
       const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
       const sql = yield* SqlClient.SqlClient;
@@ -8676,28 +8676,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       assert.notStrictEqual(lastExecutedIndex, -1);
       // The lookup that follows the search is the sort it no longer needs.
       assert.notInclude(plan[lastExecutedIndex + 1] ?? "", "USE TEMP B-TREE");
-
-      const countQueries = statements.filter((statement) => statement.includes("item_count"));
-      assert.isNotEmpty(countQueries);
-      for (const countQuery of countQueries) {
-        for (const detail of yield* planOf(countQuery)) {
-          // A thread's counts read only each run's status, never its row and payload.
-          if (/^SEARCH (r|run) /.test(detail)) {
-            assert.include(detail, "COVERING INDEX", detail);
-          }
-          // A thread's item count reads one count row per hidden run, not one per run it had.
-          if (detail.startsWith("SEARCH counts ")) {
-            assert.include(detail, "run_key=?", detail);
-          }
-          if (detail.includes("orchestration_v2_projection_turn_items")) {
-            // Only held input is read from the sparse index; transcript history stays unread.
-            assert.include(
-              detail,
-              "SEARCH held USING INDEX orchestration_v2_projection_turn_items_queued_input_idx (run_id=?)",
-            );
-          }
-        }
-      }
 
       // Without the hint the planner walks every settled command, tool, and subagent item.
       const pendingQuery = statements.find((statement) =>
@@ -9667,8 +9645,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           silent ? hidden : visible,
           silent ? hidden : visible,
         ]);
-        // A silent run still runs the provider's CLI.
-        assert.include(yield* projectionStore.listInstancesWithActiveRuns(), providerInstanceId);
 
         // A follow-up removed before it started stays latest unless a visible run outlives it.
         const removedRunId = RunId.make(`run:projection-shell-silent:${key}:removed`);

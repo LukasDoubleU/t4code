@@ -39,7 +39,10 @@ import { composerSubmissionIntentForKey } from "../../composer-logic";
 import { isElectron } from "../../env";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
-import { useSoftwareKeyboardOpen } from "../../hooks/useSoftwareKeyboardOpen";
+import {
+  useHasSoftwareKeyboard,
+  useSoftwareKeyboardOpen,
+} from "../../hooks/useSoftwareKeyboardOpen";
 import { cn, newMessageId } from "../../lib/utils";
 import { observeResize } from "../../lib/observeResize";
 import {
@@ -47,7 +50,7 @@ import {
   useProject,
   useQuietThreadShell,
   useServerConfigs,
-  useThreadShells,
+  useVisibleThreadShells,
 } from "../../state/entities";
 import { useEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { useExpertTails } from "../../state/expertsFeed";
@@ -76,7 +79,7 @@ const STICK_TO_BOTTOM_PX = 48;
 
 export function ExpertsFeedView() {
   const gt = useGT();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const serverConfigs = useServerConfigs();
   // A snoozed expert comes back within the minute it wakes.
@@ -445,6 +448,7 @@ function ReplyComposer(props: {
   const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
+  const hasSoftwareKeyboard = useHasSoftwareKeyboard();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const running = threadRuntimeIsActive(expert.runtime);
   const message = text.trim();
@@ -495,6 +499,7 @@ function ReplyComposer(props: {
             // A reply box outside the thread view has no route or panel context of its own.
             context: {},
             isSoftwareKeyboardOpen,
+            hasSoftwareKeyboard,
             isDraftThread: false,
             isRunning: running,
             sendShortcut,

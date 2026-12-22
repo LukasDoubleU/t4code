@@ -5,7 +5,7 @@ import type {
 } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type FallbackChain = ReadonlyArray<ProviderFallbackEntry>;
 
@@ -93,7 +93,7 @@ export type StatusTone = "success" | "warning" | "error" | "secondary";
 export function describeStatus(
   status: ProviderFallbackEntryStatus,
   formatTime: (iso: string) => string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): { readonly label: string; readonly tone: StatusTone; readonly detail: string | null } {
   const time = status.until === null ? null : formatTime(status.until);
   switch (status.state) {
@@ -140,7 +140,7 @@ export function describeStatus(
 
 export function describeBudget(
   status: ProviderFallbackEntryStatus,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string | null {
   if (status.budget === null) return null;
   const { spentUsd, reservedUsd, monthlyUsd } = status.budget;

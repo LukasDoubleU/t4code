@@ -4,10 +4,9 @@ import {
   nextJumpToMyLastMessageStep,
   subscribeThreadCatchUpAction,
 } from "@t3tools/client-runtime/state/thread-catch-up";
-import { msg } from "gt-react";
+import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, type RefObject } from "react";
 
-import { m } from "../../i18n/messages";
 import { toastManager } from "../ui/toast";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 import type { MessagesTimelineHistoryControls } from "./MessagesTimeline";
@@ -24,6 +23,7 @@ export function useJumpToMyLastMessage(input: {
   readonly onManualNavigation: () => void;
 }) {
   const { threadKey, enabled, rows, historyControls } = input;
+  const gt = useGT();
   const requestedPagesRef = useRef<Set<string> | null>(null);
 
   const tryJump = useEffectEvent(
@@ -60,15 +60,13 @@ export function useJumpToMyLastMessage(input: {
           step.type === "failed"
             ? {
                 type: "warning",
-                title: m(msg("Could not load earlier turns")),
+                title: gt`Could not load earlier turns`,
                 description: step.error,
               }
             : {
                 type: "info",
-                title: m(msg("No message from you here")),
-                description: m(
-                  msg("You have not written in this thread yet, or it is too far back."),
-                ),
+                title: gt`No message from you here`,
+                description: gt`You have not written in this thread yet, or it is too far back.`,
               },
         );
       }

@@ -1,3 +1,5 @@
+import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
+
 import {
   type CommandId,
   type EventId,
@@ -108,12 +110,10 @@ export interface ProjectCommandState {
   readonly workspaceOwner: ProjectRow | undefined;
 }
 
-const monogramSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-
 /** Monograms hold at most two characters, which the schema cannot count. */
 export function isMonogramTooLong(icon: ProjectIconOverride | null | undefined): boolean {
   return (
-    icon?.kind === "monogram" && countProjectMonogramGraphemes(icon.text, monogramSegmenter) > 2
+    icon?.kind === "monogram" && countProjectMonogramGraphemes(icon.text, graphemeSegmenter()) > 2
   );
 }
 const isScriptRunCommand = Schema.is(SCRIPT_RUN_COMMAND_PATTERN);

@@ -5,7 +5,7 @@ import {
 } from "@t3tools/contracts";
 import { msg, part, plural } from "gt-react";
 
-import { m, type MessageResolver } from "./i18n/messages";
+import type { MessageResolver } from "./i18n/messages";
 
 /** Null while an environment keeps no memories: a server without them, or the setting off. */
 export function activeThreadMemoryDirectory(
@@ -44,7 +44,7 @@ export function threadMemoryTooltipLabel(
     readonly updated: string | null;
     readonly unchangedTurns?: number | undefined;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string {
   if (input.entry === undefined)
     return input.failed ? resolve(msg("Memory")) : resolve(msg("Memory…"));

@@ -21,7 +21,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
-import { m as resolveMessage, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -57,7 +57,7 @@ const catchMeUp = (header: ThreadCatchUpHeader) => () =>
 /** The thread bar's Catch up menu. */
 export function threadCatchUpAppBarMenu(
   header: ThreadCatchUpHeader,
-  resolve: MessageResolver = resolveMessage,
+  resolve: MessageResolver,
 ): AppBarMenu {
   return {
     title: resolve(msg({ context: "menu title, summarizes a thread" })`Catch up`),
@@ -114,10 +114,7 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
         const error = squashAtomCommandFailure(result);
         return {
           ok: false,
-          message:
-            error instanceof Error
-              ? error.message
-              : resolveMessage(msg("Could not write a brief.")),
+          message: error instanceof Error ? error.message : gt`Could not write a brief.`,
         };
       },
     });

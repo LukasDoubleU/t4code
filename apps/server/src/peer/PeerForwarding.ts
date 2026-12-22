@@ -91,6 +91,7 @@ export class PeerForwarding extends Context.Service<
       scope: Scope,
       environmentId: EnvironmentId,
       input: OrchestratorMcpThreadWaitInput,
+      questionCursor?: string,
       parentMessageAcks?: ReadonlyArray<OrchestratorMcpParentMessageAck>,
     ) => Effect.Effect<OrchestratorMcpThreadWaitResult, OrchestratorMcpFailure>;
     /** The environments this one links to, as an agent sees them. */
@@ -215,6 +216,7 @@ const make = Effect.gen(function* () {
     success: Schema.Top,
     environmentId: EnvironmentId,
     params: unknown,
+    questionCursor?: string,
     parentMessageAcks?: ReadonlyArray<OrchestratorMcpParentMessageAck>,
   ) {
     const { caller, limits } = yield* forwardingCaller(scope);
@@ -245,6 +247,7 @@ const make = Effect.gen(function* () {
     return yield* peers.call({
       environmentId,
       tool: toolName,
+      questionCursor,
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
@@ -281,6 +284,7 @@ const make = Effect.gen(function* () {
     scope,
     environmentId,
     input,
+    questionCursor,
     parentMessageAcks,
   ) =>
     forward<OrchestratorMcpThreadWaitResult>(
@@ -296,6 +300,7 @@ const make = Effect.gen(function* () {
           Math.max(1, input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS),
         ),
       },
+      questionCursor,
       parentMessageAcks,
     );
 

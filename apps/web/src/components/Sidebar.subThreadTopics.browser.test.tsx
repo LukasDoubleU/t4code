@@ -28,11 +28,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 it("lists a delegated task under an expert as its topic, which comes forward when it waits", async () => {
   // A fork's id ends in `:fork`, which keys must keep intact.
   const expert = {

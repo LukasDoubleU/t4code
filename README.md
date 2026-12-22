@@ -4,7 +4,7 @@
 
 T4 Code is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code), the open-source GUI for Claude Code, Codex and other coding agents. It is built for running many agents across several machines and subscriptions: threads that reach across machines, an app that keeps running in the tray, a sidebar made for long-lived threads, and a hint which account to use next.
 
-It is based on upstream `v0.1.16` and follows upstream releases. Releases have Windows builds and a headless server for Linux.
+It is based on upstream `v0.1.17` and follows upstream releases. Releases have Windows builds and a headless server for Linux.
 
 > [!NOTE]
 > T4 Code is not affiliated with T3 Tools or the T3 Code team. Please don't report its problems upstream.
@@ -67,7 +67,7 @@ It is based on upstream `v0.1.16` and follows upstream releases. Releases have W
 
 From a clone, `pwsh -File scripts/t4/install-t4.ps1` does the same in one step: it checks the download against `SHA256SUMS`, quits the app, backs up your data and installs. Each release also has the `t3` command-line tool as `t3-<version>-win32-x64.zip`.
 
-Versions read `0.1.17-t4.N`: the upstream patch after the base, plus the fork's build number.
+Versions read `0.1.18-t4.N`: the upstream patch after the base, plus the fork's build number.
 
 ### Linux server
 
@@ -75,7 +75,7 @@ Each release also has the server for Linux x64, `t3-<version>-linux-x64.tar.gz`,
 
 ### Back to T3 Code
 
-Install the official `v0.1.4` or later over T4 Code: everything stays, since T4 Code's database migrations are upstream's. Rehearse the switch first; [`scripts/t4/README.md`](./scripts/t4/README.md) explains how. Official releases before `v0.1.4` can't read the linked environments T4 Code stores.
+Install the official release T4 Code is based on, or a later one, over T4 Code: everything stays, since T4 Code's database migrations are upstream's. From `v0.1.17` on, a build refuses a database that a newer release has migrated. Rehearse the switch first; [`scripts/t4/README.md`](./scripts/t4/README.md) explains how. Official releases before `v0.1.4` can't read the linked environments T4 Code stores.
 
 On Windows, T4 Code's entry in the installed apps stays behind and points at the folder T3 Code now uses. Remove it in PowerShell:
 
@@ -92,7 +92,7 @@ T4 Code merges each upstream release rather than rebasing, and drops a change on
 | Tray                         | `#19176` |
 | Sort threads by last message | `#22032` |
 
-Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default.
+Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default. Since `v0.1.17` upstream updates provider CLIs by itself, so T4 Code uses that instead of its own and only turns it on by default.
 
 Everything else is a fork patch, tracked in this repository's issues. A daily workflow comments on the upkeep issue (#13) when upstream publishes a release or a carried pull request changes state.
 

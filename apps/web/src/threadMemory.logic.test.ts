@@ -1,4 +1,5 @@
 import { ThreadId } from "@t3tools/contracts";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildThreadActionMenuItems } from "./components/threadActionMenu.logic";
@@ -62,24 +63,27 @@ describe("thread memory indicator", () => {
 
   it("says when the file was last updated, or that there are no notes yet", () => {
     const file = { kind: "file", byteLength: 10, modifiedAt: "2026-10-21T11:55:00.000Z" } as const;
-    expect(threadMemoryTooltipLabel({ entry: file, failed: false, updated: "5m ago" })).toBe(
-      "Memory updated 5m ago",
-    );
-    expect(threadMemoryTooltipLabel({ entry: null, failed: false, updated: null })).toBe(
+    expect(
+      threadMemoryTooltipLabel({ entry: file, failed: false, updated: "5m ago" }, mSource),
+    ).toBe("Memory updated 5m ago");
+    expect(threadMemoryTooltipLabel({ entry: null, failed: false, updated: null }, mSource)).toBe(
       "No notes yet",
     );
-    expect(threadMemoryTooltipLabel({ entry: undefined, failed: false, updated: null })).toBe(
-      "Memory…",
-    );
-    expect(threadMemoryTooltipLabel({ entry: undefined, failed: true, updated: null })).toBe(
-      "Memory",
-    );
+    expect(
+      threadMemoryTooltipLabel({ entry: undefined, failed: false, updated: null }, mSource),
+    ).toBe("Memory…");
+    expect(
+      threadMemoryTooltipLabel({ entry: undefined, failed: true, updated: null }, mSource),
+    ).toBe("Memory");
   });
 
   it("says when the memory has not changed for many turns", () => {
     const file = { kind: "file", byteLength: 10, modifiedAt: "2026-10-01T11:55:00.000Z" } as const;
     const label = (entry: typeof file | null, unchangedTurns: number) =>
-      threadMemoryTooltipLabel({ entry, failed: false, updated: "3w ago", unchangedTurns });
+      threadMemoryTooltipLabel(
+        { entry, failed: false, updated: "3w ago", unchangedTurns },
+        mSource,
+      );
     expect(label(file, MEMORY_STALE_TURNS - 1)).toBe("Memory updated 3w ago");
     expect(label(file, MEMORY_STALE_TURNS)).toBe(
       `Memory updated 3w ago · unchanged for ${MEMORY_STALE_TURNS} turns`,

@@ -28,11 +28,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 it("folds quiet experts into one row that opens in place, and lets one out on a message", async () => {
   // The fixtures' messages and runs are months old, so every expert starts quiet.
   const experts = ["docs", "release", "triage"].map((name) => ({

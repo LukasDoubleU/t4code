@@ -31,7 +31,7 @@ const makeProvider = (
       GitHubPullRequestApi.layer.pipe(
         Layer.provideMerge(GitHubAppAccess.layer),
         // GraphQL reads go over `http` too, through the same credential and quota as REST.
-        Layer.provide(
+        Layer.provideMerge(
           GitHubRest.layer.pipe(
             Layer.provideMerge(Layer.mergeAll(credentials, http, appSignedOut)),
             Layer.provideMerge(GitHubQuota.layer),

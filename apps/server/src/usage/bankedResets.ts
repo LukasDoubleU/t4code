@@ -10,7 +10,7 @@ import type {
 } from "@t3tools/contracts";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
 
-import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
+import { windowLimitsModel } from "@t3tools/shared/usageLimits";
 
 const HOUR = 60 * 60_000;
 /** With no other account ready, a wait longer than this is worth a banked reset. */

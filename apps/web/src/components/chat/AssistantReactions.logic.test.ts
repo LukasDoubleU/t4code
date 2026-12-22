@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -60,8 +61,11 @@ function projected(
 
 describe("thumbsUpAction", () => {
   it("sets 👍 until the reply has it, then removes it", () => {
-    expect(thumbsUpAction(undefined)).toEqual({ reacted: false, label: "React 👍 (no reply)" });
-    expect(thumbsUpAction(["👍"])).toEqual({ reacted: true, label: "Remove 👍" });
+    expect(thumbsUpAction(undefined, mSource)).toEqual({
+      reacted: false,
+      label: "React 👍 (no reply)",
+    });
+    expect(thumbsUpAction(["👍"], mSource)).toEqual({ reacted: true, label: "Remove 👍" });
   });
 });
 
@@ -150,10 +154,10 @@ describe("replyReference", () => {
       excerpt: "## Release plan",
     });
     const nowMs = Date.parse(NOW);
-    expect(replyReferenceLabel(reference, "24-hour", nowMs)).toMatch(
+    expect(replyReferenceLabel(reference, "24-hour", nowMs, mSource)).toMatch(
       /^Replying to \d{1,2}:\d{2} · ## Release plan$/,
     );
-    expect(replyReferenceLabel({ ...reference, excerpt: "" }, "24-hour", nowMs)).toMatch(
+    expect(replyReferenceLabel({ ...reference, excerpt: "" }, "24-hour", nowMs, mSource)).toMatch(
       /^Replying to \d{1,2}:\d{2}$/,
     );
   });

@@ -1,171 +1,123 @@
-import type { ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
-import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Queue from "effect/Queue";
-import * as Schedule from "effect/Schedule";
-import type * as Scope from "effect/Scope";
-import * as Semaphore from "effect/Semaphore";
-import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 
-import * as ServerConfig from "../config.ts";
-import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as KeepAwake from "../background/KeepAwake.ts";
 import { forkParked } from "../serverActivation.ts";
-import * as ServerSettings from "../serverSettings.ts";
+import * as Settings from "../serverSettings.ts";
+import { machineHasWork, workLease } from "./providerMaintenanceCommandCoordinator.ts";
 import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 
-const RUN_END_STATUSES: ReadonlyArray<string> = [
-  "completed",
-  "failed",
-  "cancelled",
-  "interrupted",
-  "rolled_back",
-];
+const DAY_MS = 86_400_000;
 
-/** The version to install when the update prompt would offer a one-click Update. */
-function autoUpdateVersion(provider: ServerProvider): string | null {
-  const advisory = provider.versionAdvisory;
-  const updateStatus = provider.updateState?.status;
-  return provider.enabled &&
-    provider.installed &&
-    advisory?.status === "behind_latest" &&
-    advisory.canUpdate &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "broken" &&
-    provider.compatibilityAdvisory?.latestVersionStatus !== "unsupported" &&
-    updateStatus !== "queued" &&
-    updateStatus !== "running"
-    ? advisory.latestVersion
-    : null;
-}
+/** Per installation: its latest release, when it may next be installed, and attempts so far. */
+export type SeenReleases = Map<string, { version: string; installAt: number; attempts: number }>;
 
-export class ProviderAutoUpdate extends Context.Service<
-  ProviderAutoUpdate,
-  {
-    /**
-     * Updates one provider the last check found behind, through the Update button's operation,
-     * when no run of its driver is active. Each instance tries a version once, so a failure
-     * leaves the normal prompt. Succeeds with whether it ran an update.
-     */
-    readonly check: Effect.Effect<boolean>;
-    /** Checks on start, after each provider check, settings change, and finished run. */
-    readonly start: () => Effect.Effect<void, never, Scope.Scope>;
-  }
->()("t3/provider/ProviderAutoUpdate") {}
-
-const make = Effect.gen(function* () {
-  const config = yield* ServerConfig.ServerConfig;
-  const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
-  const maintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
-  const serverSettings = yield* ServerSettings.ServerSettingsService;
-  const projections = yield* ProjectionStore.ProjectionStoreV2;
-  const threads = yield* ThreadManagementService.ThreadManagementService;
-  const attempted = new Map<ProviderInstanceId, string>();
-  const passes = yield* Semaphore.make(1);
-  // Whether the last pass left a found version waiting for runs, so run ends are worth a pass.
-  let held = false;
-
-  const pendingCandidates = Effect.fn("ProviderAutoUpdate.pendingCandidates")(function* () {
-    const settings = yield* serverSettings.getSettings;
-    if (!settings.enableProviderUpdateChecks || !settings.autoUpdateProviders) return [];
-    const providers = yield* providerRegistry.getProviders;
-    return providers.flatMap((provider) => {
-      const version = autoUpdateVersion(provider);
-      return version !== null && attempted.get(provider.instanceId) !== version
-        ? [{ provider, version }]
-        : [];
-    });
-  });
-
-  // An update replaces the binary every instance of the driver may run, so any of their runs holds it.
-  const busyDrivers = Effect.fn("ProviderAutoUpdate.busyDrivers")(function* () {
-    const active = new Set(yield* projections.listInstancesWithActiveRuns());
-    const providers = yield* providerRegistry.getProviders;
-    return new Set(
-      providers
-        .filter((provider) => active.has(provider.instanceId))
-        .map((provider) => provider.driver),
+export const sweep = Effect.fn("ProviderAutoUpdate.sweep")(function* (
+  machineBusy: Effect.Effect<boolean>,
+  seen: SeenReleases,
+) {
+  const settings = yield* Settings.ServerSettingsService;
+  const sql = yield* SqlClient.SqlClient;
+  const isEligible = Effect.gen(function* () {
+    const current = yield* settings.getSettings;
+    return (
+      current.autoUpdateProviders &&
+      current.enableProviderUpdateChecks &&
+      !(yield* KeepAwake.hasProviderWork) &&
+      // Other T3 servers on this machine run the same CLIs and publish their work as a lease.
+      !(yield* machineBusy)
     );
-  });
-
-  // One update per pass, so each update follows a fresh read of the setting, rows and runs.
-  const runPass = Effect.fn("ProviderAutoUpdate.check")(function* () {
-    const candidates = yield* pendingCandidates();
-    if (candidates.length === 0) {
-      held = false;
-      return false;
-    }
-    const busy = yield* busyDrivers();
-    held = candidates.some(({ provider }) => busy.has(provider.driver));
-    const next = candidates.find(({ provider }) => !busy.has(provider.driver));
-    if (next === undefined) return false;
-    const { provider, version } = next;
-    attempted.set(provider.instanceId, version);
-    yield* Effect.logInfo("Updating provider automatically", {
-      provider: provider.driver,
-      instanceId: provider.instanceId,
-      version,
-    });
-    yield* maintenanceRunner
-      .updateProvider({ provider: provider.driver, instanceId: provider.instanceId })
-      .pipe(
-        Effect.catch((error) =>
-          Effect.logWarning("Automatic provider update failed", {
-            provider: provider.driver,
-            instanceId: provider.instanceId,
-            reason: error.reason,
-          }),
-        ),
-      );
-    return true;
-  });
-
-  const check = passes
-    .withPermits(1)(runPass())
-    .pipe(Effect.catchCause((cause) => Effect.logError(cause).pipe(Effect.as(false))));
-
-  const start: ProviderAutoUpdate["Service"]["start"] = Effect.fn("ProviderAutoUpdate.start")(
-    function* () {
-      // A dev server sees only its own runs but would replace the machine's CLIs.
-      if (config.devUrl !== undefined) return;
-      const wakes = yield* Queue.sliding<void>(1);
-      const wake = Queue.offer(wakes, undefined).pipe(Effect.asVoid);
-      yield* forkParked(
-        Effect.gen(function* () {
-          yield* wake;
-          return yield* Effect.forever(
-            Queue.take(wakes).pipe(
-              Effect.andThen(check),
-              // Wakes during an update coalesce; after one, other candidates need another pass.
-              Effect.flatMap((updated) => (updated ? wake : Effect.void)),
-            ),
-          );
-        }),
-      );
-      // Each provider check publishes the list, so this follows the check's own cadence.
-      yield* forkParked(Stream.runForEach(providerRegistry.streamChanges, () => wake));
-      yield* forkParked(Stream.runForEach(serverSettings.streamChanges, () => wake));
-      yield* forkParked(
-        threads.streamDomainEvents.pipe(
-          Stream.filter(
-            (event) =>
-              held &&
-              event.type === "run.updated" &&
-              RUN_END_STATUSES.includes(event.payload.status),
-          ),
-          Stream.runForEach(() => wake),
-          Effect.catchCause((cause) =>
-            Effect.logWarning("Run events for automatic provider updates stopped", { cause }),
-          ),
-          // Resubscribe, or an update held for running work would wait for the next check.
-          Effect.repeat(Schedule.spaced("5 seconds")),
-        ),
-      );
-    },
+  }).pipe(
+    Effect.provideService(SqlClient.SqlClient, sql),
+    Effect.orElseSucceed(() => false),
   );
-
-  return ProviderAutoUpdate.of({ check, start });
+  if (!(yield* isEligible)) return;
+  const registry = yield* ProviderRegistry.ProviderRegistry;
+  const runner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
+  const now = yield* Clock.currentTimeMillis;
+  for (const { instanceId } of yield* registry.refresh()) {
+    // Re-read: an update's result lands on every instance sharing its installation.
+    const next = (yield* registry.getProviders).find((p) => p.instanceId === instanceId);
+    const latest = next?.versionAdvisory?.latestVersion;
+    const compatibility = next?.compatibilityAdvisory?.latestVersionStatus;
+    if (
+      !next?.enabled ||
+      next.versionAdvisory?.status !== "behind_latest" ||
+      !next.versionAdvisory.canUpdate ||
+      !latest
+    )
+      continue;
+    // Accounts sharing one CLI share its record; separate CLIs of one provider each have their own.
+    const installation =
+      ProviderMaintenanceRunner.installationTargetKey(
+        next.driver,
+        yield* registry.getProviderMaintenanceCapabilitiesForInstance(instanceId, next.driver),
+      ) ?? instanceId;
+    if (compatibility === "broken" || compatibility === "unsupported") {
+      seen.delete(installation);
+      continue;
+    }
+    // Compatibility ranges are open-ended, so a release must stay the latest for a day before it
+    // is installed: one pulled or marked broken in that time never is. Whenever the latest release
+    // changes, or comes back, its day starts again. A failed install is retried once, a day later.
+    let release = seen.get(installation);
+    if (release?.version !== latest) {
+      release = { version: latest, installAt: now + DAY_MS, attempts: 0 };
+      seen.set(installation, release);
+    }
+    if (now < release.installAt || release.attempts >= 2) continue;
+    if (!(yield* isEligible)) return;
+    const finishedAt = next.updateState?.finishedAt;
+    yield* runner
+      .updateProvider({
+        provider: next.driver,
+        instanceId,
+        // Only the release that waited out its day. An installer that names no version before
+        // installing is trusted with the one checked here.
+        canStart: (version) =>
+          version === null || version.replace(/^v/, "") === latest.replace(/^v/, "")
+            ? isEligible
+            : Effect.succeed(false),
+      })
+      .pipe(Effect.ignore);
+    // A dropped update puts back the state it replaced, so only a finished attempt counts.
+    const after = (yield* registry.getProviders).find((p) => p.instanceId === instanceId);
+    if (after?.updateState?.finishedAt !== finishedAt) {
+      release.attempts += 1;
+      release.installAt = now + DAY_MS;
+    }
+  }
 });
 
-export const layer = Layer.effect(ProviderAutoUpdate, make);
+export const layer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    // Every server publishes its work, whether or not its own automatic updates are on.
+    yield* KeepAwake.holdWhileWanted(
+      yield* KeepAwake.activeWork(KeepAwake.hasProviderWork),
+      // A lost lease is taken again at once; a lock directory that cannot be used is retried slowly.
+      Effect.scoped(Effect.flatMap(workLease(), ({ lost }) => lost)).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Could not hold provider work lease", { cause }).pipe(
+            Effect.andThen(Effect.sleep("1 minute")),
+          ),
+        ),
+        Effect.forever,
+      ),
+    ).pipe(forkParked);
+    const seen: SeenReleases = new Map();
+    // The first pass waits out startup's provider probes; later ones run every 30 minutes.
+    yield* Effect.sleep("5 minutes").pipe(
+      Effect.andThen(
+        sweep(machineHasWork(), seen).pipe(
+          Effect.catchCause((cause) => Effect.logWarning("Provider auto-update failed", { cause })),
+          Effect.andThen(Effect.sleep("30 minutes")),
+          Effect.forever,
+        ),
+      ),
+      forkParked,
+    );
+  }),
+);

@@ -865,6 +865,26 @@
       }
     ]
   ],
+  "ddcbffc4dcf085dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Redeemed ", ["count"], " usage reset"],
+        "other": ["Redeemed ", ["count"], " usage resets"]
+      }
+    ]
+  ],
+  "7bfc57618680c7ab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to redeem ", ["count"], " usage reset"],
+        "other": ["Tried to redeem ", ["count"], " usage resets"]
+      }
+    ]
+  ],
   "f3b26c9b5a357a8a": [
     [
       "count",
@@ -21574,6 +21594,7 @@
   "47b0ec14afc8d78e": ", con errores",
   "d65c42826207b5ea": ", terminado",
   "ed6d7d499e49f776": ", en curso",
+  "5d951bbad16901a1": "Pinned",
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
   "3cef7762c22f5fb1": "Descartar hasta que cambie el estado del proveedor",
   "0d3c18666db35887": ["Acciones del grupo ", ["name"]],

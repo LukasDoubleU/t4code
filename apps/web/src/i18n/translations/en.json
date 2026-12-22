@@ -835,6 +835,26 @@
       }
     ]
   ],
+  "ddcbffc4dcf085dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Redeemed ", ["count"], " usage reset"],
+        "other": ["Redeemed ", ["count"], " usage resets"]
+      }
+    ]
+  ],
+  "7bfc57618680c7ab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to redeem ", ["count"], " usage reset"],
+        "other": ["Tried to redeem ", ["count"], " usage resets"]
+      }
+    ]
+  ],
   "f3b26c9b5a357a8a": [
     [
       "count",
@@ -21310,6 +21330,7 @@
   "47b0ec14afc8d78e": ", failed",
   "d65c42826207b5ea": ", done",
   "ed6d7d499e49f776": ", working",
+  "5d951bbad16901a1": "Pinned",
   "e2d530b6975f1016": "Dismiss provider update notice",
   "3cef7762c22f5fb1": "Dismiss until provider status changes",
   "0d3c18666db35887": ["Group actions for ", ["name"]],

@@ -5356,6 +5356,26 @@
       }
     ]
   ],
+  "ddcbffc4dcf085dc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Redeemed ", ["count"], " usage reset"],
+        "other": ["Redeemed ", ["count"], " usage resets"]
+      }
+    ]
+  ],
+  "7bfc57618680c7ab": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to redeem ", ["count"], " usage reset"],
+        "other": ["Tried to redeem ", ["count"], " usage resets"]
+      }
+    ]
+  ],
   "f3b26c9b5a357a8a": [
     [
       "count",

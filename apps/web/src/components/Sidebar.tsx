@@ -1350,7 +1350,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectDisplayNameByKey,
     projectIconFallbacksByKey,
   } = useSidebarLookups(excludedEnvironmentIds);
-  const delegatedUnderParent = useDelegatedUnderParent();
+  const allDelegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const composerRef = useComposerHandleContext();
@@ -1562,6 +1562,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     excludedEnvironmentIds.size === 0
       ? allThreads
       : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
+  // A task whose parent's environment is filtered out has no row to nest under, so it lists itself.
+  const delegatedUnderParent =
+    excludedEnvironmentIds.size === 0
+      ? allDelegatedUnderParent
+      : new Set(
+          threads.flatMap((thread) => {
+            const parent = subThreadParentRef(thread, allDelegatedUnderParent);
+            return parent === null || excludedEnvironmentIds.has(parent.environmentId)
+              ? []
+              : [threadShellKey(thread)];
+          }),
+        );
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0

@@ -273,8 +273,11 @@ function refusingLogins(
         urls.push(url);
         if (!refused.includes(url.startsWith("https://") ? "https" : "ssh")) return processOutput();
         yield* (
-          input.progress?.onStderrLine?.("git@github.com: Permission denied (publickey).") ??
-          Effect.void
+          input.progress?.onStderrLine?.(
+            url.startsWith("https://")
+              ? "fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+              : "git@github.com: Permission denied (publickey).",
+          ) ?? Effect.void
         );
         return yield* new GitCommandError({
           operation: input.operation,

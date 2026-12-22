@@ -242,6 +242,10 @@
       "types": "./src/Struct.ts",
       "import": "./src/Struct.ts"
     },
+    "./sharedModelLists": {
+      "types": "./src/sharedModelLists.ts",
+      "import": "./src/sharedModelLists.ts"
+    },
     "./serverSettings": {
       "types": "./src/serverSettings.ts",
       "import": "./src/serverSettings.ts"

@@ -265,6 +265,7 @@ export const make = Effect.gen(function* () {
       threadRestartContinuation: true,
       projectSettingsOverrides: true,
       projectProviderInstanceOverrides: true,
+      sharedModelLists: true,
       threadSnooze: true,
       threadForceStop: true,
       hostPressure: true,

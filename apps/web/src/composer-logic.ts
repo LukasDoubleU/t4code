@@ -277,6 +277,7 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
   }
   const tokenStart = trigger?.rangeStart ?? text.slice(0, cursor).search(/\S*$/);
   if (CLOSED_SHORTCODE_PATTERN.test(text.slice(tokenStart, cursor))) return null;
+  if (trigger !== null && isInsideMarkdownCode(text, tokenStart)) return null;
   return detectEmojiTrigger(text, tokenStart, cursor) ?? trigger;
 }
 

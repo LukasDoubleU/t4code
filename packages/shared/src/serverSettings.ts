@@ -427,6 +427,8 @@ export function applyServerSettingsPatch(
     setModelFavorites,
     setModelsHidden,
     setProviderModelOrder,
+    // Applied by the settings service through `shareModelLists`.
+    setSharedModelList: _setSharedModelList,
     providerModelPreferences,
     automaticGitFetchInterval,
     providerHealthRefreshInterval,

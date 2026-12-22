@@ -64,6 +64,7 @@ import {
   seedRowsDraft,
 } from "./ProviderSettingsForm";
 import { ProviderModelsSection } from "./ProviderModelsSection";
+import { SharedModelListRows } from "./SharedModelListRows";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
@@ -1581,6 +1582,17 @@ export function ProviderInstanceCard({
 
       {driverOption !== undefined ? (
         <SettingsSection title={gt`Models`}>
+          {/* Every registry agent has models of its own, so their lists have nothing in common. */}
+          {environmentId !== undefined && instance.driver !== "acpRegistry" ? (
+            <SharedModelListRows
+              key={`${environmentId}:${instance.driver}`}
+              environmentId={environmentId}
+              instanceId={instanceId}
+              driver={instance.driver}
+              driverLabel={driverOption.label}
+              canWrite={canWriteSettings}
+            />
+          ) : null}
           <div className="px-3 py-3 sm:px-4">
             <p className="mb-3 text-xs text-muted-foreground">
               <T>

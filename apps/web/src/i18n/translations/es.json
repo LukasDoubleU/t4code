@@ -8940,6 +8940,7 @@
   "8df2dbefb38f01e9": "Ajuste no guardado",
   "98fbae839ccbf26f": ["No se pudo guardar en ", ["label"], ": ", ["error"]],
   "b17960a16cc445b4": "Falló el guardado. Prueba a volver a conectar y guardar de nuevo.",
+  "63c03110045212f9": "Lista de modelos no actualizada en todas partes",
   "80d6f348b2263cd0": "Ajuste guardado en algunos entornos",
   "e75521c17d51ef09": ["Guardado en ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Abrir en el panel lateral",
@@ -19577,6 +19578,41 @@
   "9576ed9e37ba8a78": "Borrar búsqueda de ajustes",
   "df39fd80b3b9e7e7": "Resultados de búsqueda de ajustes",
   "be82bbfef472ab44": "No se encontraron ajustes",
+  "79d287e6d3263ee9": "Sin actualizar: no conectado",
+  "6928f3b01535efdc": "Sin actualizar: su versión todavía no lo admite",
+  "1bd02f4c2ea9620e": "Sin actualizar: sin permiso para cambiar sus ajustes",
+  "48429ed16f0dbb57": "Sin actualizar: usa otra lista",
+  "9e73d3143a1bf5db": "Esto reemplaza los modelos que se muestran, su orden y los favoritos de:",
+  "b287e80f66229b52": "Los modelos personalizados no cambian.",
+  "87af5f284d4bc21d": [
+    "¿Usar esta lista de modelos para todos los proveedores de ",
+    ["provider"],
+    "?"
+  ],
+  "6e75b62f64a44733": ["¿Usar esta lista de modelos de ", ["provider"], " en todos los entornos?"],
+  "0a9670ae4e90d5d1": [
+    "¿Usar esta lista de modelos de ",
+    ["provider"],
+    " en ",
+    ["environment"],
+    "?"
+  ],
+  "a074f10406235907": "La lista de modelos sigue compartida en otros entornos",
+  "e5560b51fb4799b9": ["Sin conexión, por lo que no se han cambiado: ", ["environments"], "."],
+  "68bf0bb40ca96a48": ["Mismos modelos para todos los proveedores de ", ["provider"]],
+  "bc573619345abb1f": "Mostrar, ordenar o marcar como favorito un modelo en uno se aplica a todos, también a los proveedores que añadas después.",
+  "4976e3391b83c7c8": "En todos los entornos",
+  "5c76cbd4b9343496": [
+    "Los cambios que hagas en esta app también se aplican a ",
+    ["provider"],
+    " en tus otros entornos conectados."
+  ],
+  "42e746c98b8c7a21": [
+    "Compartir la lista de modelos de ",
+    ["provider"],
+    " con todos los entornos"
+  ],
+  "a8763e8ce2f60116": "Actualizar",
   "6dc60d2bf74253b3": "Mostrar todos los elementos de navegación",
   "4ffc7bec32e0b867": ["Elementos de navegación: ", ["enabled"], " de ", ["total"], " activados"],
   "e164e8883d084536": "Elige qué enlaces aparecen en la barra lateral. Ajustes siempre permanece visible. Se guarda en este dispositivo.",

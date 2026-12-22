@@ -405,6 +405,12 @@ export const ProviderModelPreferences = Schema.Record(
     modelOrder: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   }),
 );
+/** How far one model list reaches: a driver's instances here, or on every environment that joined. */
+export const SharedModelListScope = Schema.Literals(["environment", "all"]);
+export type SharedModelListScope = typeof SharedModelListScope.Type;
+/** Drivers whose instances share one list; a driver without an entry keeps a list per instance. */
+export const SharedModelLists = Schema.Record(ProviderDriverKind, SharedModelListScope);
+
 export type ModelPreferences = {
   readonly favorites: typeof ModelFavorites.Type;
   readonly providerModelPreferences: typeof ProviderModelPreferences.Type;
@@ -1609,6 +1615,7 @@ export const ServerSettings = Schema.Struct({
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  sharedModelLists: SharedModelLists.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   worktreeCleanup: WorktreeCleanup.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   storageCleanup: StorageCleanupSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(Schema.decodeSync(StorageCleanupSettings)({}))),
@@ -2409,6 +2416,20 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   setProviderModelOrder: Schema.optionalKey(
     Schema.Struct({ provider: ProviderInstanceId, modelOrder: Schema.Array(TrimmedString) }),
+  ),
+  /** Names a driver, not an instance: ids differ between environments. A list replaces every instance's. */
+  setSharedModelList: Schema.optionalKey(
+    Schema.Struct({
+      driver: ProviderDriverKind,
+      scope: Schema.Literals(["off", ...SharedModelListScope.literals]),
+      list: Schema.optionalKey(
+        Schema.Struct({
+          favorites: Schema.Array(TrimmedNonEmptyString),
+          hiddenModels: Schema.Array(Schema.String),
+          modelOrder: Schema.Array(Schema.String),
+        }),
+      ),
+    }),
   ),
   favorites: Schema.optionalKey(ModelFavorites),
   providerModelPreferences: Schema.optionalKey(ProviderModelPreferences),

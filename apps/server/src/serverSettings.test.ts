@@ -195,6 +195,46 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }),
     ).pipe(Effect.provide(layerServerSettings())),
   );
+  it.effect("keeps one model list for a driver's instances, whichever client writes", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const driver = ProviderDriverKind.make("claudeAgent");
+      const main = ProviderInstanceId.make("claudeAgent");
+      const added = ProviderInstanceId.make("claude_work");
+      yield* service.updateSettings({
+        setSharedModelList: {
+          driver,
+          scope: "environment",
+          list: { favorites: ["opus"], hiddenModels: ["old"], modelOrder: ["opus", "old"] },
+        },
+      });
+      yield* service.updateProviderInstance({
+        operation: "create",
+        instanceId: added,
+        instance: { driver, enabled: false },
+      });
+      // An app that predates the switch sends the same patch as ever, for one instance.
+      yield* service.updateSettings({
+        setModelFavorites: [{ provider: added, model: "sonnet", favorite: true }],
+      });
+      const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
+      assert.deepEqual(saved.sharedModelLists, { [driver]: "environment" });
+      assert.sameDeepMembers(
+        [...(saved.favorites ?? [])],
+        [main, added].flatMap((provider) => [
+          { provider, model: "opus" },
+          { provider, model: "sonnet" },
+        ]),
+      );
+      const preferences = { hiddenModels: ["old"], modelOrder: ["opus", "old"] };
+      assert.deepEqual(saved.providerModelPreferences, {
+        [main]: preferences,
+        [added]: preferences,
+      });
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
   it.effect("migrates saved token delivery to paragraph buffering without resetting settings", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;

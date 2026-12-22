@@ -63,6 +63,7 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
+import { shareModelLists } from "@t3tools/shared/sharedModelLists";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
@@ -1556,7 +1557,10 @@ const make = Effect.gen(function* () {
           current,
           withEchoedObservabilityUrls(
             current,
-            withEchoedSecretReferences(current, yield* update(current)),
+            withEchoedSecretReferences(
+              current,
+              shareModelLists(current, yield* update(current), patch.setSharedModelList),
+            ),
           ),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.

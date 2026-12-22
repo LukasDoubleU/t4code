@@ -26,6 +26,14 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
+## Use one model list
+
+Each Claude instance normally keeps its own list of shown models, their order and favorites. To set them once, select the instance with the list you want in **Settings → Providers** and turn on **Same models for all Claude providers** under **Models**. From then on a change in one instance applies to all of them, including disabled instances and ones you add later. Custom models stay with their instance, and turning the switch off leaves every list as it is.
+
+Turn on **On all environments** to use the list on your other connected environments too. An environment that didn't get it is listed below the switch with the reason, for example because it wasn't connected. Once it is back, click **Update** to send it the list. Changes made in the mobile app reach all instances on that environment, but not your other environments.
+
+Other providers with more than one instance have the same switches.
+
 ## Compact long conversations
 
 - **Auto-compact threshold**: Set **Auto-compact after** (`100000`–`1000000` tokens) in the Claude instance settings to trigger summarization earlier without changing the model's context window.

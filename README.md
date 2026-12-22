@@ -32,6 +32,7 @@ It is based on upstream `v0.1.17` and follows upstream releases. Releases have W
 - **Use next.** **Usage → Limits** ranks your Claude and Codex accounts by the room they have left, and new threads start on the recommended one. Agents see the same ranking in `orchestrator_capabilities`. [Use the next account](./docs/user/usage.md#use-the-next-account)
 - **Failover at the usage limit.** A turn that stops on an account's limit continues once on the recommended account, with the same model and options, even with no app open. **More → At the usage limit** in the thread's header menu keeps a thread on its account. [Use the next account](./docs/user/usage.md#use-the-next-account)
 - **Banked resets.** **Use banked resets automatically** lets a Claude account spend a banked reset when it hits its limit and no other account is ready, and lets agents see and redeem its resets. [Use the next account](./docs/user/usage.md#use-the-next-account)
+- **One model list.** **Same models for all Claude providers** in **Settings → Providers** keeps shown models, their order and favorites the same for all accounts of a provider, on one machine or on all connected ones. [Use one model list](./docs/user/providers-claude.md#use-one-model-list)
 
 **Chat**
 

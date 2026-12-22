@@ -14328,7 +14328,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
   "7e1e026894312597": "Update providers automatically",
-  "f565a8d5ea5e5653": "Install a newer provider CLI once its running turns finish. Needs provider update checks.",
+  "dde66cc8e164f985": "Install newer provider CLIs when no agent is working. Needs provider update checks.",
   "65432c3136a5fa86": "Before the cache expires",
   "d52aa1da12e43104": "Thread ID copied",
   "373e4ba119612e4e": "Failed to copy thread ID",

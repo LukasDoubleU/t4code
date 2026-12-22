@@ -664,7 +664,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       label={gt`Update providers automatically`}
                       subtitle={managedSubtitle(
                         "autoUpdateProviders",
-                        gt`Install a newer provider CLI once its running turns finish. Needs provider update checks.`,
+                        gt`Install newer provider CLIs when no agent is working. Needs provider update checks.`,
                       )}
                       value={uniform("autoUpdateProviders")}
                       disabled={disabledFor("autoUpdateProviders")}

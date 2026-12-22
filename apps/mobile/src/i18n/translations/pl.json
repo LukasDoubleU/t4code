@@ -15681,7 +15681,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
   "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
   "7e1e026894312597": "Aktualizuj dostawców automatycznie",
-  "f565a8d5ea5e5653": "Instaluje nowszy CLI dostawcy po zakończeniu jego trwających tur. Wymaga sprawdzania aktualizacji dostawców.",
+  "dde66cc8e164f985": "Install newer provider CLIs when no agent is working. Needs provider update checks.",
   "65432c3136a5fa86": "Before the cache expires",
   "d52aa1da12e43104": "Thread ID copied",
   "373e4ba119612e4e": "Failed to copy thread ID",

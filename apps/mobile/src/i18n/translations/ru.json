@@ -15438,7 +15438,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% Сброс через мгновение"],
   "8e371011c030c973": ["+", ["percent"], "% через ", ["duration"]],
   "7e1e026894312597": "Обновлять провайдеров автоматически",
-  "f565a8d5ea5e5653": "Устанавливает новую версию CLI провайдера после завершения его текущих ходов. Требует проверки обновлений провайдеров.",
+  "dde66cc8e164f985": "Install newer provider CLIs when no agent is working. Needs provider update checks.",
   "65432c3136a5fa86": "До истечения кеша",
   "d52aa1da12e43104": "Thread ID copied",
   "373e4ba119612e4e": "Failed to copy thread ID",

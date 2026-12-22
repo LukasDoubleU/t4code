@@ -13386,7 +13386,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% 即将重置"],
   "8e371011c030c973": [["duration"], " 后 +", ["percent"], "%"],
   "7e1e026894312597": "自动更新提供方",
-  "f565a8d5ea5e5653": "在正在运行的回合结束后安装更新的提供方 CLI。需要开启提供方更新检查。",
+  "dde66cc8e164f985": "Install newer provider CLIs when no agent is working. Needs provider update checks.",
   "65432c3136a5fa86": "缓存过期前",
   "d52aa1da12e43104": "Thread ID copied",
   "373e4ba119612e4e": "Failed to copy thread ID",

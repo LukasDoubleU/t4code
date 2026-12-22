@@ -994,7 +994,7 @@ function MaintenanceSections(props: {
           m(msg("Update providers automatically")),
           m(
             msg(
-              "Install a newer provider CLI once its running turns finish. Needs provider update checks.",
+              "Install newer provider CLIs when no agent is working. Needs provider update checks.",
             ),
           ),
         )}

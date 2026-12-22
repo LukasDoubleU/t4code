@@ -24217,7 +24217,6 @@
   ],
   "09783db5b9c31d2b": "Use banked resets automatically",
   "2925bf96168b9b5c": "When a turn hits this account's usage limit, redeem a banked reset that refills it if no other account is ready and the wait is over 6 hours, or if the reset expires within 48 hours. Also lets agents redeem this account's resets.",
-  "7e1e026894312597": "Anbieter automatisch aktualisieren",
   "f4a77880baa32443": "Experts with nothing for you fold into one row at the end of the Experts section once they have been quiet this long. A message, a run or a request for you brings one back.",
   "7a00899dae2f1f4c": "Reset fold quiet experts to default",
   "00a4b1c26163566e": "Fold quiet experts",
@@ -24232,8 +24231,6 @@
   "a2bd86af1cc8b3a6": "Pinned threads",
   "797e65483a516b7c": "A pinned thread keeps its notes in a memory file and reads them again after every compaction. Turned off, no thread gets the file; existing files stay.",
   "2fb696758b4f7a8a": "Pinned threads keep a memory",
-  "7c4c41966f44da20": "Eine neuere Anbieter-CLI installieren, sobald eine Prüfung sie findet und die laufenden Durchläufe dieses Anbieters beendet sind. Anbieter, die T3 Code nicht aktualisieren kann, behalten den Update-Hinweis.",
-  "c29c79c8a913febe": "Automatische Anbieter-Updates auf Standard zurücksetzen",
   "86df38dc79ddadb3": [
     [
       "count",
@@ -24251,7 +24248,6 @@
   "ce99497e42d21532": "claude context compaction idle cache tokens usage summary resume limit",
   "e329a3ceaa6c70e6": "timestamp time chat message hover visible",
   "66b4bb9c0c7c8dd2": "timestamp relative ago clock time of day chat message",
-  "1cd8dc33871b18a9": "anbieter cli updates automatisch installieren aktualisieren upgrade claude codex antigravity",
   "54c1671f47707f3c": "Braucht dich",
   "6161042f53498ea0": "Abgeschlossen",
   "6a77d9517e0a9989": "Inaktiv",

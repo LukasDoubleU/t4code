@@ -14549,7 +14549,7 @@
   "eb1790e015a8b351": ["+", ["percent"], "% Renova em instantes"],
   "8e371011c030c973": ["+", ["percent"], "% em ", ["duration"]],
   "7e1e026894312597": "Atualizar provedores automaticamente",
-  "f565a8d5ea5e5653": "Instala uma CLI de provedor mais recente quando seus turnos em andamento terminarem. Requer as verificações de atualização de provedores.",
+  "dde66cc8e164f985": "Install newer provider CLIs when no agent is working. Needs provider update checks.",
   "65432c3136a5fa86": "Antes de o cache expirar",
   "d52aa1da12e43104": "Thread ID copied",
   "373e4ba119612e4e": "Failed to copy thread ID",

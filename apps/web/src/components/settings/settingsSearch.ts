@@ -1031,15 +1031,6 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
-    id: "auto-update-providers",
-    title: msg("Update providers automatically"),
-    to: "/settings/maintenance",
-    searchTerms: [
-      msg("install provider cli updates automatically upgrade claude codex antigravity"),
-    ],
-    scope: "environment-defaults",
-  },
-  {
     id: "continue-threads-after-server-update",
     title: msg("Continue threads after restarts"),
     to: "/settings/maintenance",

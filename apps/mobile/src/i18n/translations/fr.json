@@ -14610,7 +14610,7 @@
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
   "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
   "7e1e026894312597": "Mettre à jour les fournisseurs automatiquement",
-  "f565a8d5ea5e5653": "Installe une CLI de fournisseur plus récente une fois ses tours en cours terminés. Nécessite la vérification des mises à jour des fournisseurs.",
+  "dde66cc8e164f985": "Install newer provider CLIs when no agent is working. Needs provider update checks.",
   "65432c3136a5fa86": "Avant l’expiration du cache",
   "d52aa1da12e43104": "Thread ID copied",
   "373e4ba119612e4e": "Failed to copy thread ID",

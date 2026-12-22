@@ -211,6 +211,9 @@ interface ClaudeTurnOptions {
   readonly inlineContextLength?: number;
   readonly createdBy?: ProviderAdapter.ProviderAdapterTurnMessage["createdBy"];
   readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
+  readonly threadMemory?: ProviderAdapter.ProviderAdapterTurnInput["threadMemory"];
+  readonly forkedMemoryNote?: string;
+  readonly memoryReminder?: string;
 }
 
 // A Claude home holding a saved conversation for each id, so resumeThread accepts them.
@@ -344,6 +347,9 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
         ...(opts.inlineContextLength === undefined
           ? {}
           : { inlineContextLength: opts.inlineContextLength }),
+        ...(opts.threadMemory === undefined ? {} : { threadMemory: opts.threadMemory }),
+        ...(opts.forkedMemoryNote === undefined ? {} : { forkedMemoryNote: opts.forkedMemoryNote }),
+        ...(opts.memoryReminder === undefined ? {} : { memoryReminder: opts.memoryReminder }),
       } satisfies ProviderAdapter.ProviderAdapterTurnInput;
     });
 
@@ -468,6 +474,20 @@ const makeMcpSession = (
 });
 
 describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () => {
+  it("tells Claude Code an account switch is intended only when it resumes a carried session", () => {
+    const accountSwitch = (resume: boolean, allowAccountSwitch: boolean) =>
+      ClaudeAdapter.makeClaudeQueryOptions({
+        modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+        nativeThreadId: "native-carried",
+        resume,
+        allowAccountSwitch,
+        cwd: "/workspace",
+      }).extraArgs?.["allow-account-switch"];
+    assert.isNull(accountSwitch(true, true));
+    assert.isUndefined(accountSwitch(true, false));
+    assert.isUndefined(accountSwitch(false, true));
+  });
+
   it.each([
     {
       name: "an interrupted reply",
@@ -4498,6 +4518,135 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         assert.equal(h.claude.latestOptions()?.resume, NATIVE_SESSION);
         assert.isUndefined(h.claude.latestOptions()?.resumeSessionAt);
       }
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+});
+
+describe("ClaudeAdapter pinned thread memory", () => {
+  const makeMemoryHarness = Effect.gen(function* () {
+    const h = yield* makeClaudeHarness({
+      environment: yield* savedClaudeHome(NATIVE_SESSION),
+      // Without an ultrathink effort, so the prompt keeps the turn's text as it is.
+      modelSelection: {
+        instanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
+        model: "claude-haiku-4-5-20251001",
+      },
+    });
+    const threadMemory = {
+      path: NodePath.join(h.attachmentsDir, "memory", "thread-claude-test.md"),
+      instructions: "MEMORY LINE for thread-claude-test",
+    };
+    const reminder = `<system-reminder>\n${threadMemory.instructions}\n</system-reminder>`;
+    const appended = () =>
+      (h.claude.latestOptions()?.systemPrompt as { readonly append?: string } | undefined)
+        ?.append ?? "";
+    const runTurn = Effect.fn("ClaudeAdapter.test.runMemoryTurn")(function* (
+      ordinal: number,
+      input: { readonly pinned: boolean } & Pick<
+        ClaudeTurnOptions,
+        "nativeThreadHasTurns" | "forkedMemoryNote" | "memoryReminder"
+      >,
+    ) {
+      const { pinned, ...rest } = input;
+      yield* h.startTurn(`Turn ${ordinal}.`, {
+        ...rest,
+        providerTurnOrdinal: ordinal,
+        ...(pinned ? { threadMemory } : {}),
+      });
+      const offered = h.claude.offers().at(-1)?.message.content;
+      yield* h.finishTurn();
+      return typeof offered === "string"
+        ? [offered]
+        : (offered ?? []).map((block) => (block.type === "text" ? block.text : block.type));
+    });
+    return { h, threadMemory, reminder, appended, runTurn };
+  });
+
+  it.effect.each([
+    { session: "a new session", nativeThreadHasTurns: false, prompted: false },
+    { session: "a resumed session", nativeThreadHasTurns: true, prompted: true },
+  ])(
+    "gives the memory line of $session to the first prompt only when the system prompt can't carry it",
+    ({ nativeThreadHasTurns, prompted }) =>
+      Effect.gen(function* () {
+        const { h, threadMemory, reminder, appended, runTurn } = yield* makeMemoryHarness;
+
+        const first = yield* runTurn(1, { pinned: true, nativeThreadHasTurns });
+        assert.include(appended(), threadMemory.instructions);
+        assert.include(
+          h.claude.latestOptions()?.additionalDirectories ?? [],
+          NodePath.dirname(threadMemory.path),
+        );
+        assert.equal(h.claude.latestOptions()?.resume !== undefined, nativeThreadHasTurns);
+        // Claude records a new session's system prompt, append included, on its
+        // first request; a resumed session keeps the one it recorded before.
+        assert.deepEqual(first, prompted ? [reminder, "Turn 1."] : ["Turn 1."]);
+
+        assert.deepEqual(yield* runTurn(2, { pinned: true }), ["Turn 2."]);
+        assert.equal(h.claude.processCount(), 1);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    { fork: "an unpinned fork", pinned: false },
+    { fork: "a pinned fork", pinned: true },
+  ])("warns $fork off its source's memory file once, ahead of its own line", ({ pinned }) =>
+    Effect.gen(function* () {
+      const { threadMemory, runTurn } = yield* makeMemoryHarness;
+      const forkedMemoryNote = "FORK NOTE: the source's memory file is not this thread's.";
+
+      // A native fork resumes the history it copied from its source.
+      const first = yield* runTurn(1, { pinned, nativeThreadHasTurns: true, forkedMemoryNote });
+      const note = pinned
+        ? `${forkedMemoryNote}\n\n${threadMemory.instructions}`
+        : forkedMemoryNote;
+      assert.deepEqual(first, [`<system-reminder>\n${note}\n</system-reminder>`, "Turn 1."]);
+
+      assert.deepEqual(yield* runTurn(2, { pinned }), ["Turn 2."]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("passes the reminder to save the memory with the one turn that carries it", () =>
+    Effect.gen(function* () {
+      const { runTurn } = yield* makeMemoryHarness;
+      const memoryReminder = "REMINDER: update the memory file before compaction.";
+
+      assert.deepEqual(yield* runTurn(1, { pinned: true }), ["Turn 1."]);
+      // The session already has the memory line, so the reminder travels alone.
+      assert.deepEqual(yield* runTurn(2, { pinned: true, memoryReminder }), [
+        `<system-reminder>\n${memoryReminder}\n</system-reminder>`,
+        "Turn 2.",
+      ]);
+      assert.deepEqual(yield* runTurn(3, { pinned: true }), ["Turn 3."]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("gives the memory line again after each pin, never to an unpinned thread", () =>
+    Effect.gen(function* () {
+      const { h, threadMemory, reminder, appended, runTurn } = yield* makeMemoryHarness;
+      const memoryDirectory = NodePath.dirname(threadMemory.path);
+
+      assert.deepEqual(yield* runTurn(1, { pinned: false }), ["Turn 1."]);
+      assert.notInclude(appended(), "MEMORY LINE");
+
+      // Pinned after its first turn: the folder and the append need a new
+      // process, and the session's recorded prompt has no line.
+      assert.deepEqual(yield* runTurn(2, { pinned: true }), [reminder, "Turn 2."]);
+      assert.equal(h.claude.processCount(), 2);
+      assert.equal(h.claude.latestOptions()?.resume, NATIVE_SESSION);
+      assert.include(appended(), threadMemory.instructions);
+      assert.include(h.claude.latestOptions()?.additionalDirectories ?? [], memoryDirectory);
+
+      assert.deepEqual(yield* runTurn(3, { pinned: true }), ["Turn 3."]);
+      assert.equal(h.claude.processCount(), 2);
+
+      assert.deepEqual(yield* runTurn(4, { pinned: false }), ["Turn 4."]);
+      assert.equal(h.claude.processCount(), 3);
+      assert.notInclude(appended(), "MEMORY LINE");
+      assert.notInclude(h.claude.latestOptions()?.additionalDirectories ?? [], memoryDirectory);
+
+      assert.deepEqual(yield* runTurn(5, { pinned: true }), [reminder, "Turn 5."]);
+      assert.equal(h.claude.processCount(), 4);
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 });
@@ -8821,7 +8970,6 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         yield* h.startTurn("How is the build going?", { providerTurnOrdinal: 2 });
         assert.lengthOf(h.claude.offers(), 2);
         assert.lengthOf(h.harness.terminals(), 1);
-        assert.isTrue(yield* h.hasPendingBackgroundWork);
 
         yield* h.finishTurn("The build passed; nothing else pending.");
         assert.isFalse(
@@ -8855,6 +9003,74 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
           [[userTurn.runId, "Open the release notes"]],
         );
       }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each(["completed", "failed"] as const)(
+    "a subagent the usage limit ended holds no switch while its wake waits (parent turn %s)",
+    (parent) =>
+      Effect.gen(function* () {
+        const task = { taskId: "task-limit-ended", toolUseId: "toolu-limit-ended" };
+        const limit = "You've hit your 5-hour limit · resets 6:10pm (UTC)";
+        const limitError = F.assistantError("rate_limit", { text: limit });
+        const limitResult = { result: limit, isError: true, terminalReason: "api_error" as const };
+        const h = yield* makeClaudeHarness();
+        yield* h.startTurn("Audit in the background.");
+        yield* h.claude.emitAndWait(
+          F.taskStarted({ ...task, taskType: "local_agent", isBackgrounded: true }),
+        );
+        if (parent === "failed") yield* h.claude.emitAndWait(limitError);
+        yield* h.claude.emitAndWait(
+          F.result(
+            parent === "completed" ? { result: "Auditing in the background." } : limitResult,
+          ),
+        );
+        assert.equal((yield* h.awaitTerminal(1)).status, parent);
+        assert.isTrue(yield* h.hasPendingBackgroundWork, "the subagent still runs");
+
+        yield* h.claude.emitAndWait(
+          F.taskNotification({
+            ...task,
+            status: "failed",
+            summary: `Agent terminated early due to an API error: ${limit}`,
+          }),
+        );
+        // The wake turn Claude starts for the notification fails at once on the same limit.
+        yield* h.claude.emitAndWait(F.init());
+        yield* h.claude.emitAndWait(F.assistantError("rate_limit", { text: limit }));
+        assert.isTrue(yield* h.hasPendingBackgroundWork, "the wake turn is still open");
+        yield* h.claude.emitAndWait(
+          F.result({ ...limitResult, origin: { kind: "task-notification" } }),
+        );
+        yield* h.awaitContinuation(1);
+
+        // The limit holds the continuation that would show all of this, so nothing drained it.
+        assert.isFalse(yield* h.hasPendingBackgroundWork);
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("buffered wake output holds no switch once the CLI exits", () =>
+    Effect.gen(function* () {
+      const task = { taskId: "task-exit-wake", toolUseId: "toolu-exit-wake" };
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Audit in the background.");
+      yield* h.claude.emitAndWait(
+        F.taskStarted({ ...task, taskType: "local_agent", isBackgrounded: true }),
+      );
+      yield* h.finishTurn("Auditing in the background.");
+      // A message from another session starts a turn the CLI has not finished.
+      yield* h.claude.emitAndWait(F.init());
+      yield* h.claude.emitAndWait(F.assistantText(WAKE_ASSISTANT_TEXT));
+      yield* h.awaitContinuation(1);
+      assert.isTrue(yield* h.hasPendingBackgroundWork);
+
+      yield* h.claude.endStream;
+      const ended = yield* h.harness.awaitEventOf(
+        "subagent.updated",
+        (event) => event.subagent.status !== "running",
+      );
+      assert.equal(ended.subagent.status, "failed");
+      assert.isFalse(yield* h.hasPendingBackgroundWork);
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   it.effect("settles a continuation whose wake turn a user turn absorbed", () =>

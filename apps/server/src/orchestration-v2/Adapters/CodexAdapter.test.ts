@@ -296,6 +296,40 @@ describe("CodexAdapter runtime policy", () => {
     }),
   );
 
+  it.effect.each([
+    {
+      sent: "a pinned thread's memory line",
+      input: { memoryInstructions: "MEMORY LINE" },
+      context: { t3_thread_memory: "MEMORY LINE" },
+    },
+    {
+      sent: "a fork's note about its source's memory",
+      input: { forkedMemoryNote: "FORK NOTE" },
+      context: { t3_forked_memory: "FORK NOTE" },
+    },
+    {
+      sent: "the reminder to save the memory next to the memory line",
+      input: { memoryInstructions: "MEMORY LINE", memoryReminder: "SAVE YOUR MEMORY" },
+      context: { t3_thread_memory: "MEMORY LINE", t3_memory_reminder: "SAVE YOUR MEMORY" },
+    },
+  ])("sends $sent as application context", ({ input, context }) =>
+    Effect.gen(function* () {
+      const params = yield* CodexAdapter.buildCodexTurnStartParams({
+        nativeThreadId: "native-thread-memory",
+        codexInput: [{ type: "text", text: "continue" }],
+        runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: null },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        ...input,
+      });
+      assert.deepEqual(
+        params.additionalContext,
+        Object.fromEntries(
+          Object.entries(context).map(([key, value]) => [key, { kind: "application", value }]),
+        ),
+      );
+    }),
+  );
+
   it.effect("sends MCP app model context as untrusted Codex context", () =>
     Effect.gen(function* () {
       const policy = { runtimeMode: "full-access", interactionMode: "default", cwd: null } as const;

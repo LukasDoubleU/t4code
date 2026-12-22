@@ -2541,7 +2541,13 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           ),
         },
       });
-      yield* (yield* b.thread.startTurn("hello")).steer("also cover README");
+      const turn = yield* b.thread.startTurn("hello", {
+        threadMemory: {
+          path: "/memory/steer-agent.md",
+          instructions: "MEMORY LINE steer-agent",
+        },
+      });
+      yield* turn.steer("also cover README");
       const [start, steer] = promptInputs;
       assert.deepInclude(start, { agent: "plan", variant: "high" });
       assert.include(start?.system ?? "", "OpenCode");

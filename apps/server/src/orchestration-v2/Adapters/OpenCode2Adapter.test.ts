@@ -910,6 +910,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       "provider_error",
       { type: "provider.quota", message: "Insufficient account funds", status: 402 },
       undefined,
+      "out_of_credit",
     ],
     [
       "usage_limit",
@@ -925,6 +926,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         },
       },
       undefined,
+      "exhausted",
     ],
     [
       "usage_limit",
@@ -939,29 +941,44 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         },
       },
       "2026-10-27T15:25:41.000Z",
+      "exhausted",
     ],
     [
       "usage_limit",
       { type: "provider.rate-limit", message: "Rate limit exceeded.", status: 429 },
       undefined,
+      "exhausted",
     ],
-  ] as const)("classifies quota/rate-limit failure as %s", ([failureClass, error, resetAt]) =>
-    Effect.gen(function* () {
-      const { harness, thread } = yield* openResumed([
-        ...promptSeq(),
-        retryEv(2, 2_000, error),
-        execFail(error),
-      ]);
-      const { terminal } = yield* thread.turn("hi");
-      assert.equal(terminal.status, "failed");
-      assert.deepInclude(terminal.failure, {
-        class: failureClass,
-        message: error.message,
-        code: error.type,
-      });
-      assert.equal(terminal.failure?.resetAt, resetAt);
-      assert.equal(errorItems(harness)[0]?.failure?.class, failureClass);
-    }),
+    [
+      // Read from text: shown as a usage limit, but it never moves the fallback chain.
+      "usage_limit",
+      {
+        type: "provider.unknown",
+        message: "You've hit your session limit · resets 5:20pm (Europe/Berlin)",
+      },
+      undefined,
+      undefined,
+    ],
+  ] as const)(
+    "classifies quota/rate-limit failure as %s",
+    ([failureClass, error, resetAt, quota]) =>
+      Effect.gen(function* () {
+        const { harness, thread } = yield* openResumed([
+          ...promptSeq(),
+          retryEv(2, 2_000, error),
+          execFail(error),
+        ]);
+        const { terminal } = yield* thread.turn("hi");
+        assert.equal(terminal.status, "failed");
+        assert.deepInclude(terminal.failure, {
+          class: failureClass,
+          message: error.message,
+          code: error.type,
+        });
+        assert.equal(terminal.failure?.resetAt, resetAt);
+        assert.equal(terminal.failure?.quota, quota);
+        assert.equal(errorItems(harness)[0]?.failure?.class, failureClass);
+      }),
   );
 
   it.effect("parses weekly limit resetAt and ends unknown interrupt reasons", () =>
@@ -3494,6 +3511,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           message: rl.message,
           code: rl.type,
           retryable: true,
+          quota: "exhausted",
         };
         const gate = makeProviderReplayGate(["second retry"]);
         const { harness, thread } = yield* openResumed(

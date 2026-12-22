@@ -75,7 +75,7 @@ Each release also has the server for Linux x64, `t3-<version>-linux-x64.tar.gz`,
 
 ### Back to T3 Code
 
-Install the official `v0.1.4` or later over T4 Code: everything stays, since T4 Code's database migrations are upstream's. Rehearse the switch first; [`scripts/t4/README.md`](./scripts/t4/README.md) explains how. Official releases before `v0.1.4` can't read the linked environments T4 Code stores.
+Install the official release T4 Code is based on, or a later one, over T4 Code: everything stays, since T4 Code's database migrations are upstream's. From `v0.1.17` on, a build refuses a database that a newer release has migrated. Rehearse the switch first; [`scripts/t4/README.md`](./scripts/t4/README.md) explains how. Official releases before `v0.1.4` can't read the linked environments T4 Code stores.
 
 On Windows, T4 Code's entry in the installed apps stays behind and points at the folder T3 Code now uses. Remove it in PowerShell:
 
@@ -92,7 +92,7 @@ T4 Code merges each upstream release rather than rebasing, and drops a change on
 | Tray                         | `#19176` |
 | Sort threads by last message | `#22032` |
 
-Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default.
+Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default. Since `v0.1.17` upstream updates provider CLIs by itself, so T4 Code uses that instead of its own and only turns it on by default.
 
 Everything else is a fork patch, tracked in this repository's issues. A daily workflow comments on the upkeep issue (#13) when upstream publishes a release or a carried pull request changes state.
 

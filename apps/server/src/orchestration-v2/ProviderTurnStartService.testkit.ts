@@ -8,7 +8,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 
 // No project in these tests tracks a repository, so no thread works in a task folder.
-export const layerNoTaskFolders = Layer.mock(TaskFolders.TaskFolders)({
+const layerNoTaskFolders = Layer.mock(TaskFolders.TaskFolders)({
   plan: () => Effect.succeed(null),
   find: () => Effect.succeed(null),
 });

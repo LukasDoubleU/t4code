@@ -1036,7 +1036,6 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     connectedEnvironmentIds: input.connectedEnvironmentIds,
   });
   for (const thread of visible) {
-    const configLoaded = serverConfigs.has(thread.environmentId);
     const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
     const heldOrderKey =
       optimisticDrop !== null && optimisticDrop.key !== threadKey
@@ -1073,8 +1072,8 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
       pinned.push({ ...thread, pinnedAt: optimisticDrop.occurredAt, pinOrderKey: heldOrderKey });
     } else {
       const section = resolveSidebarThreadSection({
-        snoozed: configLoaded && effectiveSnoozed(thread, { now: preciseNow }),
-        settled: configLoaded && thread.settledOverride === "settled",
+        snoozed: effectiveSnoozed(thread, { now: preciseNow }),
+        settled: thread.settledOverride === "settled",
         pinned: thread.pinnedAt != null,
         background: isInSidebarBackground(thread, backgroundChoices, statusGroupOf, threadKey),
       });

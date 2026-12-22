@@ -913,7 +913,7 @@ it.effect("ends a forwarded wait when a message reaches the waiting thread here"
         .pipe(Effect.forkChild);
       // Another thread here answers while the wait is held there.
       yield* Deferred.await(waitingThere);
-      const sender = ThreadId.make("thread:laptop-sender");
+      const sender = ThreadId.make("thread:laptop-other");
       const messageId = MessageId.make("message:laptop-answer");
       yield* Deferred.succeed(a.incoming, {
         message: {

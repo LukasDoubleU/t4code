@@ -13,10 +13,9 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import { useGT } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "./components/ui/toast";
-import { m } from "./i18n/messages";
 import { connectionAtomRuntime } from "./connection/runtime";
 import { useOpenInPreferredEditor } from "./editorPreferences";
 import { useCopyToClipboard } from "./hooks/useCopyToClipboard";
@@ -64,15 +63,16 @@ export function readThreadMemoryPath(threadRef: ScopedThreadRef, pinned: boolean
  * copied and shown instead.
  */
 export function useOpenThreadMemory() {
+  const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const availableEditors = useAtomValue(primaryServerConfigAtom)?.availableEditors ?? [];
   const openInPreferredEditor = useOpenInPreferredEditor(primaryEnvironmentId, availableEditors);
   const { copyToClipboard } = useCopyToClipboard<{ path: string }>({
     onCopy: ({ path }) => {
-      toastManager.add({ type: "success", title: m(msg("Memory path copied")), description: path });
+      toastManager.add({ type: "success", title: gt`Memory path copied`, description: path });
     },
     onError: (_error, { path }) => {
-      toastManager.add({ type: "info", title: m(msg("Memory file")), description: path });
+      toastManager.add({ type: "info", title: gt`Memory file`, description: path });
     },
   });
   return async (threadRef: ScopedThreadRef, path: string) => {
@@ -86,7 +86,7 @@ export function useOpenThreadMemory() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not open memory")),
+          title: gt`Could not open memory`,
           description: error instanceof Error ? error.message : path,
         }),
       );
@@ -116,6 +116,7 @@ export function useOpenLinkedThread() {
  * then opens the new thread.
  */
 export function useFreshStartThread() {
+  const gt = useGT();
   const freshStart = useOrchestrationCommand(threadEnvironment.freshStart, {
     reportFailure: false,
   });
@@ -123,8 +124,8 @@ export function useFreshStartThread() {
   return async (threadRef: ScopedThreadRef) => {
     const confirmed = await readLocalApi()?.dialogs.confirm(
       [
-        m(msg("Start this thread fresh?")),
-        m(msg("A new pinned thread takes its place and its memory, and this one is settled.")),
+        gt`Start this thread fresh?`,
+        gt`A new pinned thread takes its place and its memory, and this one is settled.`,
       ].join("\n"),
     );
     if (confirmed !== true) return;
@@ -138,8 +139,8 @@ export function useFreshStartThread() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not start fresh")),
-          description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+          title: gt`Could not start fresh`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         }),
       );
       return;

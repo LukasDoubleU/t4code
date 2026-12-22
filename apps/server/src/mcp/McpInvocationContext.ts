@@ -86,6 +86,9 @@ export const LINK_EXPIRES_AT_HEADER = "t3-link-expires-at";
  */
 export const SENDER_THREAD_HEADER = "t3-sender-thread";
 
+/** A header because older peers reject unknown tool arguments. */
+export const QUESTION_CURSOR_HEADER = "t3-question-cursor";
+
 /**
  * `T3-Parent-Messages: <URI-encoded JSON array of acks>` on a linked environment's wait for a
  * task it delegated here: it collects what that task sends its parent there. An older peer
@@ -168,6 +171,7 @@ export const withRuntimeModeCeiling = (
 
 /** Thread callers default to their own thread; client callers need thread for tools that act as the caller. */
 export interface McpInvocationScope {
+  readonly questionCursor?: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly capabilities: ReadonlySet<McpCapability>;
   readonly issuedAt: number;

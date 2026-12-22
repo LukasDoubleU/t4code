@@ -28,11 +28,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 it("nests a delegated task's row under its listed parent, and lists it on its own once the parent is archived", async () => {
   const parent = { ...threadWithHistory("parent", 1), title: "Parent thread" };
   const task = {

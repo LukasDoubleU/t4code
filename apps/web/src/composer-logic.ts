@@ -1,3 +1,4 @@
+import "./composer-markdown-math";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import type {
   AssistantCitation,
@@ -5,6 +6,7 @@ import type {
   EnvironmentId,
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
+import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import type { ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
 import {
   collectAssistantReplyReferences,
@@ -13,15 +15,14 @@ import {
   withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
 import {
-  detectComposerPullRequestTrigger,
-  detectComposerPathTrigger,
-  detectComposerSkillTrigger,
-  isPathWord,
+  detectComposerTrigger as detectSharedComposerTrigger,
+  type ComposerTrigger as SharedComposerTrigger,
+  type ComposerTriggerKind as SharedComposerTriggerKind,
 } from "@t3tools/shared/composerTrigger";
 import {
   splitPromptIntoComposerSegments,
   type ComposerPromptSegment,
-} from "./composer-editor-mentions";
+} from "@t3tools/client-runtime/composer-editor/mentions";
 
 import {
   resolveShortcutCommand,
@@ -29,16 +30,12 @@ import {
   type ShortcutMatchContext,
 } from "./keybindings";
 
-export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill" | "emoji";
-export type ComposerSlashCommand = "model" | "side" | "btw" | "clear";
-export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
-
-export interface ComposerTrigger {
+export type ComposerTriggerKind = SharedComposerTriggerKind | "emoji";
+export type ComposerTrigger = Omit<SharedComposerTrigger, "kind"> & {
   kind: ComposerTriggerKind;
-  query: string;
-  rangeStart: number;
-  rangeEnd: number;
-}
+};
+export type ComposerSlashCommand = "model" | "side" | "btw" | "clear" | "fork";
+export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 export function isPathSuggestionCurrent(
   searchTarget: ComposerPathSearchTarget,
@@ -88,16 +85,6 @@ export function replyReferenceRemoval(prompt: string, source: string): PromptEdi
   };
 }
 
-export function composerRequiresModifier(
-  sendShortcut: ClientSettings["sendShortcut"] | undefined,
-  prompt: string,
-) {
-  return (
-    sendShortcut === "mod-enter" ||
-    (sendShortcut === "mod-enter-multiline" && /[\r\n]/.test(prompt))
-  );
-}
-
 export function composerSubmissionIntentForKey(input: {
   event: ShortcutEventLike & { isComposing?: boolean; keyCode?: number; repeat?: boolean };
   keybindings: ResolvedKeybindingsConfig;
@@ -105,6 +92,8 @@ export function composerSubmissionIntentForKey(input: {
   context: Partial<ShortcutMatchContext> | (() => Partial<ShortcutMatchContext>);
   platform?: string;
   isSoftwareKeyboardOpen: boolean;
+  /** Whether the client can show a software keyboard at all, open or not. */
+  hasSoftwareKeyboard: boolean;
   isDraftThread: boolean;
   isRunning?: boolean;
   sendShortcut?: ClientSettings["sendShortcut"];
@@ -114,7 +103,9 @@ export function composerSubmissionIntentForKey(input: {
   if (event.isComposing || event.keyCode === 229 || event.repeat) return null;
   // A software keyboard's Enter has no physical key behind it, so its `code` is empty. Android
   // resizes both viewports for the keyboard, which the viewport check reads as a window resize.
-  const isSoftwareKeyboardEnter = input.isSoftwareKeyboardOpen || event.code === "";
+  // Dictation and macro tools on a computer inject Enter with an empty `code` too, and theirs sends.
+  const isSoftwareKeyboardEnter =
+    input.isSoftwareKeyboardOpen || (input.hasSoftwareKeyboard && event.code === "");
   if (isSoftwareKeyboardEnter && event.key === "Enter" && !event.metaKey && !event.ctrlKey)
     return null;
   const command = resolveShortcutCommand(event, input.keybindings, {
@@ -164,18 +155,6 @@ function clampCursor(text: string, cursor: number): number {
   return Math.max(0, Math.min(text.length, Math.floor(cursor)));
 }
 
-function isWhitespace(char: string): boolean {
-  return /\s/.test(char);
-}
-
-function tokenStartForCursor(text: string, cursor: number): number {
-  let index = cursor - 1;
-  while (index >= 0 && !isWhitespace(text[index] ?? "")) {
-    index -= 1;
-  }
-  return index + 1;
-}
-
 export function expandCollapsedComposerCursor(
   text: string,
   cursorInput: number,
@@ -192,21 +171,7 @@ export function expandCollapsedComposerCursor(
   let expandedCursor = 0;
 
   for (const segment of segments) {
-    if (
-      segment.type === "mention" ||
-      segment.type === "citation" ||
-      segment.type === "reply" ||
-      segment.type === "context-reference"
-    ) {
-      const expandedLength = segment.source.length;
-      if (remaining <= 1) {
-        return expandedCursor + (remaining === 0 ? 0 : expandedLength);
-      }
-      remaining -= 1;
-      expandedCursor += expandedLength;
-      continue;
-    }
-    if (segment.type === "skill" || segment.type === "model") {
+    if (segment.type !== "text") {
       const expandedLength = segment.source.length;
       if (remaining <= 1) {
         return expandedCursor + (remaining === 0 ? 0 : expandedLength);
@@ -276,24 +241,7 @@ export function collapseExpandedComposerCursor(
   let collapsedCursor = 0;
 
   for (const segment of segments) {
-    if (
-      segment.type === "mention" ||
-      segment.type === "citation" ||
-      segment.type === "reply" ||
-      segment.type === "context-reference"
-    ) {
-      const expandedLength = segment.source.length;
-      if (remaining === 0) {
-        return collapsedCursor;
-      }
-      if (remaining <= expandedLength) {
-        return collapsedCursor + 1;
-      }
-      remaining -= expandedLength;
-      collapsedCursor += 1;
-      continue;
-    }
-    if (segment.type === "skill" || segment.type === "model") {
+    if (segment.type !== "text") {
       const expandedLength = segment.source.length;
       if (remaining === 0) {
         return collapsedCursor;
@@ -317,28 +265,22 @@ export function collapseExpandedComposerCursor(
   return collapsedCursor;
 }
 
+/**
+ * Upstream's triggers plus the emoji menu. From the second letter on, a `:` query searches emoji and
+ * local skills together, so its menu closes when neither matches.
+ */
 export function detectComposerTrigger(text: string, cursorInput: number): ComposerTrigger | null {
   const cursor = clampCursor(text, cursorInput);
-  const tokenStart = tokenStartForCursor(text, cursor);
-  const token = text.slice(tokenStart, cursor);
-  if (token.startsWith("/")) {
-    if (isPathWord(text, tokenStart, cursor, isWhitespace)) return null;
-    return {
-      kind: "slash-command",
-      query: token.slice(1),
-      rangeStart: tokenStart,
-      rangeEnd: cursor,
-    };
+  const trigger = detectSharedComposerTrigger(text, cursor);
+  if (trigger !== null && (trigger.kind !== "skill" || text[trigger.rangeStart] !== ":")) {
+    return trigger;
   }
-  const pullRequestTrigger = detectComposerPullRequestTrigger(token, cursor);
-  if (pullRequestTrigger) return pullRequestTrigger;
-  const skillTrigger = detectComposerSkillTrigger(token, tokenStart, cursor);
-  if (skillTrigger !== undefined) return skillTrigger;
-  return (
-    detectComposerPathTrigger(token, tokenStart, cursor) ??
-    (token.startsWith("@") ? null : detectEmojiTrigger(text, tokenStart, cursor))
-  );
+  const tokenStart = trigger?.rangeStart ?? text.slice(0, cursor).search(/\S*$/);
+  if (CLOSED_SHORTCODE_PATTERN.test(text.slice(tokenStart, cursor))) return null;
+  return detectEmojiTrigger(text, tokenStart, cursor) ?? trigger;
 }
+
+const CLOSED_SHORTCODE_PATTERN = /^:[a-z0-9_+-]+:$/iu;
 
 // A `:` opens a shortcode at a word's start or after an opening bracket or quote, never after a
 // word character, so `12:30`, `foo:bar` and `https://` stay plain.
@@ -400,9 +342,7 @@ export function composerStateAtPromptEnd(
   const cursor = collapseExpandedComposerCursor(text, text.length, literalText);
   return {
     cursor,
-    trigger: literalText
-      ? null
-      : detectComposerTrigger(text, expandCollapsedComposerCursor(text, cursor)),
+    trigger: literalText ? null : detectComposerTrigger(text, text.length),
   };
 }
 

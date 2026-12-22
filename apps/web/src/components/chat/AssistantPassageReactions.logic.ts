@@ -11,7 +11,7 @@ import {
 
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { ChatPassageReaction } from "../../types";
 
 const PASSAGE_EXCERPT_LENGTH = 32;
@@ -39,7 +39,7 @@ export function selectionToolbarState(
     readonly reactionItemId: TurnItemId | null;
     readonly reactionsAvailable: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ) {
   const tooLong = input.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
   return {
@@ -61,7 +61,7 @@ export function passageExcerpt(text: string): string {
 /** A chip per passage reaction, in the order the passages appear in the reply. */
 export function passageReactionChips(
   reactions: ReadonlyArray<ChatPassageReaction>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ) {
   return reactions
     .toSorted((left, right) => left.passage.start - right.passage.start)

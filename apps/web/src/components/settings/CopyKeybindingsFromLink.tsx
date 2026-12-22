@@ -4,11 +4,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, PeerLinkKeybindingsPreview } from "@t3tools/contracts";
-import { T, part, plural, useGT } from "gt-react";
+import { T, part, plural, useGT, useMessages } from "gt-react";
 import { CopyIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { m as resolveMessage } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { peerLinkEnvironment, useLinkedEnvironments } from "~/state/peerLinks";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Alert, AlertDescription } from "../ui/alert";
@@ -32,10 +32,13 @@ type Comparison =
   | { readonly kind: "ready"; readonly preview: PeerLinkKeybindingsPreview }
   | { readonly kind: "failed"; readonly environmentId: EnvironmentId; readonly message: string };
 
-function failureMessage(result: Parameters<typeof squashAtomCommandFailure>[0]): string {
+function failureMessage(
+  result: Parameters<typeof squashAtomCommandFailure>[0],
+  resolve: MessageResolver,
+): string {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error
-    ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+    ? (thrownErrorMessage(error, resolve) ?? error.message)
     : String(error);
 }
 
@@ -51,6 +54,7 @@ export function CopyKeybindingsFromLink({
   readonly disabled: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const linked = useLinkedEnvironments(environmentId);
   const previewKeybindings = useAtomCommand(peerLinkEnvironment.previewKeybindings, {
     reportFailure: false,
@@ -80,7 +84,7 @@ export function CopyKeybindingsFromLink({
         ? current
         : result._tag === "Success"
           ? { kind: "ready", preview: result.value }
-          : { kind: "failed", environmentId: target, message: failureMessage(result) },
+          : { kind: "failed", environmentId: target, message: failureMessage(result, m) },
     );
   };
 
@@ -139,7 +143,7 @@ export function CopyKeybindingsFromLink({
       toastManager.add({
         type: "error",
         title: gt`Could not copy keybindings`,
-        description: failureMessage(result),
+        description: failureMessage(result, m),
       });
     }
   };

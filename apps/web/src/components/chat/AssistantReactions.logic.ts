@@ -17,7 +17,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { formatDayAwareTimestamp } from "../../timestampFormat";
 
 type ReplyItem = Extract<OrchestrationV2TurnItem, { readonly type: "assistant_message" }>;
@@ -62,7 +62,7 @@ export function reactableReply(
 /** Whether the silent 👍 sets or clears the reaction. */
 export function thumbsUpAction(
   reactions: ReadonlyArray<OrchestrationV2MessageReactionEmoji> = [],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ) {
   const reacted = reactions.includes("👍");
   return {
@@ -159,8 +159,8 @@ export function replyReference(
 export function replyReferenceLabel(
   reference: AssistantReplyReference,
   timestampFormat: TimestampFormat,
-  nowMs?: number,
-  resolve: MessageResolver = m,
+  nowMs: number | undefined,
+  resolve: MessageResolver,
 ): string {
   const time = formatDayAwareTimestamp(reference.repliedAt, timestampFormat, nowMs);
   return reference.excerpt

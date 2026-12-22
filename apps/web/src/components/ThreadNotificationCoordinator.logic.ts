@@ -43,6 +43,7 @@ export function observeThreadNotification(thread: EnvironmentThreadShell): Threa
   if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
   const statusNeedsUser =
     status === "input" ||
+    status === "action" ||
     status === "request" ||
     status === "approval" ||
     status === "failed" ||
@@ -68,7 +69,10 @@ export function observeThreadNotification(thread: EnvironmentThreadShell): Threa
     settled,
     completedAt: settled && Number.isFinite(completedAt) ? completedAt : null,
     backgroundWake: thread.source.latestRunBackgroundWake === true,
-    quiet: thread.source.latestRunStopRequested === true || threadLatestRunIsBackground(thread),
+    quiet:
+      thread.source.latestRunStopRequested === true ||
+      thread.source.latestRunQuiet === true ||
+      threadLatestRunIsBackground(thread),
   };
 }
 

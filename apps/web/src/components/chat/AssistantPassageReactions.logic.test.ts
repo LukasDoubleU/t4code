@@ -10,6 +10,7 @@ import {
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
 } from "@t3tools/shared/assistantCitations";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -46,24 +47,34 @@ const passage = (text: string, start: number) => ({
 describe("selectionToolbarState", () => {
   it("offers reactions only on a reply that takes them, on a server that stores them", () => {
     expect(
-      selectionToolbarState({ text: "Option B", reactionItemId: itemId, reactionsAvailable: true }),
+      selectionToolbarState(
+        { text: "Option B", reactionItemId: itemId, reactionsAvailable: true },
+        mSource,
+      ),
     ).toEqual({ tooLong: false, citeLabel: "Cite selection in composer", reactionItemId: itemId });
     expect(
-      selectionToolbarState({ text: "Option B", reactionItemId: null, reactionsAvailable: true })
-        .reactionItemId,
+      selectionToolbarState(
+        { text: "Option B", reactionItemId: null, reactionsAvailable: true },
+        mSource,
+      ).reactionItemId,
     ).toBeNull();
     expect(
-      selectionToolbarState({ text: "Option B", reactionItemId: itemId, reactionsAvailable: false })
-        .reactionItemId,
+      selectionToolbarState(
+        { text: "Option B", reactionItemId: itemId, reactionsAvailable: false },
+        mSource,
+      ).reactionItemId,
     ).toBeNull();
   });
 
   it("marks a selection too long for a citation, which reactions store too", () => {
-    const state = selectionToolbarState({
-      text: "x".repeat(ASSISTANT_CITATION_MAX_TEXT_LENGTH + 1),
-      reactionItemId: itemId,
-      reactionsAvailable: true,
-    });
+    const state = selectionToolbarState(
+      {
+        text: "x".repeat(ASSISTANT_CITATION_MAX_TEXT_LENGTH + 1),
+        reactionItemId: itemId,
+        reactionsAvailable: true,
+      },
+      mSource,
+    );
     expect(state.tooLong).toBe(true);
     expect(state.citeLabel).toBe("Selection is too long to cite");
   });
@@ -103,10 +114,13 @@ describe("passage chips", () => {
   });
 
   it("lists the reactions in the order of their passages in the reply", () => {
-    const chips = passageReactionChips([
-      { emoji: "👍", passage: passage("Option B: rewrite the parser.", 20) },
-      { emoji: "👎", passage: passage("Option A: patch it.", 0) },
-    ]);
+    const chips = passageReactionChips(
+      [
+        { emoji: "👍", passage: passage("Option B: rewrite the parser.", 20) },
+        { emoji: "👎", passage: passage("Option A: patch it.", 0) },
+      ],
+      mSource,
+    );
     expect(
       chips.map(({ key, emoji, excerpt, removeLabel }) => ({ key, emoji, excerpt, removeLabel })),
     ).toEqual([

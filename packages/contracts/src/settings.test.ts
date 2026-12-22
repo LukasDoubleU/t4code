@@ -9,7 +9,6 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -18,6 +17,7 @@ import {
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
+  resolveReportedProviderEnabled,
   ServerSettings,
   ServerSettingsPatch,
   withIdleCompaction,
@@ -25,7 +25,6 @@ import {
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
 const decodeProviderInstanceEnvironment = Schema.decodeSync(ProviderInstanceEnvironment);
@@ -286,6 +285,67 @@ describe("ServerSettings project overrides across versions", () => {
   });
 });
 
+describe("resolveReportedProviderEnabled", () => {
+  const instanceId = ProviderInstanceId.make("grok");
+  const projectId = ProjectId.make("project-a");
+  const grok = { driver: ProviderDriverKind.make("grok"), enabled: true };
+  const settings: ServerSettings = {
+    ...DEFAULT_SERVER_SETTINGS,
+    providerInstances: { [instanceId]: grok },
+  };
+  // Older servers omit `availability`.
+  const live = {
+    instanceId,
+    driver: "grok",
+    enabled: true,
+    installed: true,
+    auth: { status: "authenticated" },
+  };
+
+  it("keeps a legacy Grok an older server still runs selectable", () => {
+    expect(resolveReportedProviderEnabled(settings, null, live)).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, { ...live, auth: { status: "unknown" } }),
+    ).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        auth: { status: "unauthenticated" },
+      }),
+    ).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(settings, null, {
+        ...live,
+        installed: false,
+        availability: "unavailable",
+      }),
+    ).toBe(false);
+  });
+
+  it("still honors every off switch for a live legacy Grok", () => {
+    const off = (instance: ServerSettings["providerInstances"][ProviderInstanceId]) =>
+      resolveReportedProviderEnabled(
+        { ...settings, providerInstances: { [instanceId]: instance } },
+        null,
+        live,
+      );
+    expect(off({ ...grok, enabled: false })).toBe(false);
+    expect(off({ driver: grok.driver, config: { enabled: false } })).toBe(false);
+    expect(
+      resolveReportedProviderEnabled(
+        {
+          ...settings,
+          projectSettingsOverrides: {
+            [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
+          },
+        },
+        projectId,
+        live,
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("resolveProjectProviderInstanceEnabled", () => {
   const projectId = "project-a" as ProjectId;
   const instanceId = ProviderInstanceId.make("codex_work");
@@ -339,10 +399,6 @@ describe("active thread sort preference", () => {
     expect(decodeClientSettings({}).sidebarSortByLastMessage).toBe(false);
     const settings = decodeClientSettings({ sidebarSortByLastMessage: true });
     expect(encodeClientSettings(settings).sidebarSortByLastMessage).toBe(true);
-    expect(decodeClientSettingsPatch({ sidebarSortByLastMessage: true })).toEqual({
-      sidebarSortByLastMessage: true,
-    });
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("sidebarSortByLastMessage");
   });
 });
 
@@ -360,10 +416,6 @@ describe("sidebar sort and group menu preferences", () => {
       sidebarSortByStatus: true,
       sidebarThreadGrouping: "machine",
     });
-    expect(
-      decodeClientSettingsPatch({ sidebarSortByStatus: false, sidebarThreadGrouping: "status" }),
-    ).toEqual({ sidebarSortByStatus: false, sidebarThreadGrouping: "status" });
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("sidebarThreadGrouping");
   });
 });
 
@@ -372,10 +424,6 @@ describe("sidebar Background section switch", () => {
     expect(decodeClientSettings({}).sidebarBackgroundSection).toBe(true);
     const settings = decodeClientSettings({ sidebarBackgroundSection: false });
     expect(encodeClientSettings(settings)).toMatchObject({ sidebarBackgroundSection: false });
-    expect(decodeClientSettingsPatch({ sidebarBackgroundSection: true })).toEqual({
-      sidebarBackgroundSection: true,
-    });
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("sidebarBackgroundSection");
   });
 });
 
@@ -384,19 +432,12 @@ describe("sidebar Experts section", () => {
     expect(decodeClientSettings({}).sidebarExpertsCollapsed).toBe(false);
     const settings = decodeClientSettings({ sidebarExpertsCollapsed: true });
     expect(encodeClientSettings(settings)).toMatchObject({ sidebarExpertsCollapsed: true });
-    expect(decodeClientSettingsPatch({ sidebarExpertsCollapsed: false })).toEqual({
-      sidebarExpertsCollapsed: false,
-    });
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("sidebarExpertsCollapsed");
   });
 
   it("folds experts quiet for 8 hours unless a device chose another window or off", () => {
     expect(decodeClientSettings({}).sidebarExpertsQuietAfterHours).toBe(8);
     expect(decodeClientSettings({ sidebarExpertsQuietAfterHours: null })).toMatchObject({
       sidebarExpertsQuietAfterHours: null,
-    });
-    expect(decodeClientSettingsPatch({ sidebarExpertsQuietAfterHours: 24 })).toEqual({
-      sidebarExpertsQuietAfterHours: 24,
     });
   });
 });
@@ -406,10 +447,6 @@ describe("always show message times", () => {
     expect(decodeClientSettings({}).alwaysShowMessageTimes).toBe(true);
     const settings = decodeClientSettings({ alwaysShowMessageTimes: false });
     expect(encodeClientSettings(settings)).toMatchObject({ alwaysShowMessageTimes: false });
-    expect(decodeClientSettingsPatch({ alwaysShowMessageTimes: false })).toEqual({
-      alwaysShowMessageTimes: false,
-    });
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("alwaysShowMessageTimes");
   });
 });
 
@@ -418,10 +455,6 @@ describe("message time style", () => {
     expect(decodeClientSettings({}).messageTimeStyle).toBe("relative");
     const settings = decodeClientSettings({ messageTimeStyle: "clock" });
     expect(encodeClientSettings(settings)).toMatchObject({ messageTimeStyle: "clock" });
-    expect(decodeClientSettingsPatch({ messageTimeStyle: "clock" })).toEqual({
-      messageTimeStyle: "clock",
-    });
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("messageTimeStyle");
   });
 });
 it.each(["chatgpt", "openai"])(

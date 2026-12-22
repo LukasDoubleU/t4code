@@ -29,12 +29,12 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -82,7 +82,7 @@ const makeAdapter = (
   instanceId: ProviderInstanceId,
   capabilities: OrchestrationV2ProviderCapabilities,
   provider: Provider,
-): ProviderAdapter.ProviderAdapterV2["Service"] => {
+): ProviderAdapter.ProviderAdapter["Service"] => {
   const unused = (detail: string) =>
     Effect.fail(new ProviderAdapter.ProviderAdapterProtocolError({ driver, detail }));
   return {
@@ -92,7 +92,7 @@ const makeAdapter = (
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (sessionInput) =>
       Effect.gen(function* () {
-        const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+        const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterEvent>();
         const openedAt = yield* DateTime.now;
         const providerSession: OrchestrationV2ProviderSession = {
           id: sessionInput.providerSessionId,
@@ -106,7 +106,7 @@ const makeAdapter = (
           updatedAt: openedAt,
           lastError: null,
         };
-        const publish = (published: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+        const publish = (published: ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>) =>
           Effect.forEach(published, (event) => PubSub.publish(events, event), { discard: true });
         return {
           instanceId,
@@ -231,12 +231,12 @@ const withThreads = <A, E>(
       };
       const watching = yield* Deferred.make<void>();
       const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
-        makeAdapter(steering, CodexProviderCapabilitiesV2, provider),
+        makeAdapter(steering, CodexProviderCapabilities, provider),
         makeAdapter(
           queueOnly,
           {
-            ...CodexProviderCapabilitiesV2,
-            turns: { ...CodexProviderCapabilitiesV2.turns, supportsActiveSteering: false },
+            ...CodexProviderCapabilities,
+            turns: { ...CodexProviderCapabilities.turns, supportsActiveSteering: false },
           },
           provider,
         ),

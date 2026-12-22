@@ -14,6 +14,7 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
+import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
@@ -21,6 +22,7 @@ import * as ThreadMemory from "../memory/ThreadMemory.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
 import { idleCompactionWindow, MAKE_UP_MAX_IDLE_MS } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -45,6 +47,7 @@ export const make = Effect.gen(function* () {
   const makeUps = yield* Semaphore.make(1);
   const makeUpRuns = new Map<MessageId, Deferred.Deferred<void>>();
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
+  const backgroundCompactions = yield* BackgroundCompactions;
 
   /** When the scheduled task that sent this run fires again in the same session, or null. */
   const nextScheduledRunMs = Effect.fn("IdleCompactionService.nextScheduledRunMs")(function* (
@@ -179,14 +182,6 @@ export const make = Effect.gen(function* () {
           cacheSlot?.runId === runId &&
           cacheSlot.reason === "beforeCacheExpires" &&
           nextRunMs > cacheSlot.cacheExpiresMs;
-        // Dispatch treats the run as busy until its turn-end capture commits, and that commit
-        // reports the run again, with its checkpoint, before the capture effect settles.
-        if (
-          compactNow &&
-          !latestRun?.checkpointId &&
-          (yield* orchestrator.hasUnsettledCheckpointCapture(threadId))
-        )
-          return;
         if (!compactNow && window?.runId !== runId) return;
         if (!compactNow && window !== null && nowMs < window.startMs) {
           let wallMs = nowMs;
@@ -196,6 +191,27 @@ export const make = Effect.gen(function* () {
           }
           makeUp = true;
           continue;
+        }
+        // Dispatch treats the run as busy until its turn-end capture commits, and that commit
+        // reports the run again, with its checkpoint, before the capture effect settles.
+        if (
+          !latestRun?.checkpointId &&
+          (yield* orchestrator.hasUnsettledCheckpointCapture(threadId))
+        )
+          return;
+        // A copy still being prepared answers this /compact once ready; a second compaction now
+        // would discard it. If it is dropped instead, the next pass sends a plain /compact.
+        // The wait ends with the warm cache, so a copy that never settles doesn't hold the slot.
+        if (providerThreadId !== null) {
+          const expiresMs = (compactNow ? cacheSlot : window)?.cacheExpiresMs ?? Number.NaN;
+          const waited = yield* backgroundCompactions
+            .settled(providerThreadId)
+            .pipe(
+              Effect.timeoutOption(
+                Duration.millis(expiresMs > nowMs ? expiresMs - nowMs : MAKE_UP_HOLD_MS),
+              ),
+            );
+          if (Option.isNone(waited) || waited.value) continue;
         }
         // Queued make-ups check again once it is their turn: the user may have sent meanwhile.
         if (!compactNow && window?.reason === "missedSlot" && !queued) {

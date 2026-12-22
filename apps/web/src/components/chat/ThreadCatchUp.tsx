@@ -11,11 +11,10 @@ import {
   threadCatchUpBasis,
 } from "@t3tools/client-runtime/state/thread-catch-up";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { NewspaperIcon, XIcon } from "lucide-react";
 import { memo, useContext, useEffect, useEffectEvent } from "react";
 
-import { m } from "../../i18n/messages";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironment } from "../../state/environments";
 import { orchestrationEnvironment } from "../../state/orchestration";
@@ -66,6 +65,7 @@ export const ThreadCatchUpCard = memo(function ThreadCatchUpCard(props: {
   readonly threadRef: ScopedThreadRef;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { threadRef } = props;
   const registry = useContext(RegistryContext);
   const threadKey = scopedThreadKey(threadRef);

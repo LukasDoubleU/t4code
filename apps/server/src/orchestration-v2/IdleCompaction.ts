@@ -1,3 +1,4 @@
+import type { ProviderThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isListedThreadLineage,
   type OrchestrationV2PendingBackgroundTask,
@@ -39,6 +40,34 @@ function blocksIdleCompaction(
     task.kind === "background_task" ||
     (task.kind === "command" && task.taskId.startsWith(CLAUDE_SESSION_CRON_TASK_PREFIX))
   );
+}
+
+function latestTokenUsage(
+  providerTurns: OrchestrationV2ThreadProjection["providerTurns"],
+  providerThreadId: ProviderThreadId | null,
+) {
+  return providerTurns
+    .filter((turn) => turn.providerThreadId === providerThreadId && turn.tokenUsage !== undefined)
+    .map((turn) => turn.tokenUsage!)
+    .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0];
+}
+
+/**
+ * A request served fully from cache creates no cache entry and reports no TTL, but it still
+ * refreshes the cache. That expiry is unknown, so it is null.
+ */
+function promptCacheEndMs(usage: ReturnType<typeof latestTokenUsage>): number | null {
+  const endMs = Date.parse(usage?.promptCacheExpiresAt ?? "");
+  return Number.isFinite(endMs) ? endMs : null;
+}
+
+export function isPromptCacheWarm(
+  providerTurns: OrchestrationV2ThreadProjection["providerTurns"],
+  providerThreadId: ProviderThreadId | null,
+  nowMs: number,
+): boolean {
+  const endMs = promptCacheEndMs(latestTokenUsage(providerTurns, providerThreadId));
+  return endMs !== null && nowMs < endMs;
 }
 
 export type IdleCompactionRecords = Pick<
@@ -142,11 +171,7 @@ export function idleCompactionWindow(
   )
     return null;
   const hasNativeBackgroundWork = pendingNativeBackgroundWork.length > 0;
-  const usages = providerTurns
-    .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
-    .map((turn) => turn.tokenUsage!)
-    .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
-  const usage = usages[0];
+  const usage = latestTokenUsage(providerTurns, providerThread.id);
   if (usage === undefined) return null;
   // No minimum size: this close to its threshold, the next turn compacts whatever the size.
   if (compactNearLimit && contextNearLimit(usage, NEAR_LIMIT_SHARE)) {
@@ -159,11 +184,8 @@ export function idleCompactionWindow(
     };
   }
   if (mode !== "beforeCacheExpires" || usage.usedTokens < MIN_CONTEXT_TOKENS) return null;
-  // A request served fully from cache creates no cache entry and reports no
-  // TTL, but it still refreshes the cache. Treat it as unknown and skip.
-  const expiresAt = usage.promptCacheExpiresAt;
-  const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
-  if (!Number.isFinite(endMs)) return null;
+  const endMs = promptCacheEndMs(usage);
+  if (endMs === null) return null;
   if (nowMs < endMs)
     return {
       runId: latestRun.id,

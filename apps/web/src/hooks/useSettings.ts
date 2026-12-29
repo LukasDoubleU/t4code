@@ -463,7 +463,7 @@ export function useUpdateEnvironmentModelPreferences(environmentId: EnvironmentI
     }
     const result = await save({ environmentId, input: { patch: prepared } });
     if (AsyncResult.isSuccess(result)) {
-      mirrorSharedModelLists(environmentId, result.value, prepared, m);
+      void mirrorSharedModelLists(environmentId, result.value, prepared, m);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       toastManager.add({

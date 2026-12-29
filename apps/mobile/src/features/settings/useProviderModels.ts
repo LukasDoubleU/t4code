@@ -23,6 +23,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
+import { mirrorSharedModelLists } from "../../state/sharedModelLists";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { type SettingsTarget, useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { useProviderInstanceEditor } from "./useProviderInstanceEditor";
@@ -85,7 +86,10 @@ export function useProviderModels(
       setWrites((current) =>
         settleModelWrite(current, patch, result._tag === "Success" ? (latest ?? settings) : null),
       );
-      if (result._tag === "Success") return;
+      if (result._tag === "Success") {
+        void mirrorSharedModelLists(environmentId, result.value, patch, m);
+        return;
+      }
       Dialog.alert(
         gt`Model preferences not saved`,
         providerInstanceFailureText(result, m) ?? gt`The connection dropped before this finished.`,

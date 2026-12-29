@@ -20,6 +20,7 @@ import { useState } from "react";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
+import { mirrorSharedModelLists } from "../../state/sharedModelLists.ts";
 import { alert } from "../../ui/uikit.ts";
 import { type SettingsTarget, useSettingsScopeFilter } from "./EnvironmentPicker.tsx";
 import { useProviderInstanceEditor } from "./useProviderInstanceEditor.ts";
@@ -72,7 +73,10 @@ export function useProviderModels(
       setWrites((current) =>
         settleModelWrite(current, patch, result._tag === "Success" ? (latest ?? settings) : null),
       );
-      if (result._tag === "Success") return;
+      if (result._tag === "Success") {
+        void mirrorSharedModelLists(environmentId, result.value, patch, mNow);
+        return;
+      }
       alert(
         mNow(msg("Model preferences not saved")),
         providerInstanceFailureText(result, mNow) ??

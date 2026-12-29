@@ -63,6 +63,7 @@ import {
   rememberModelPick,
 } from "../../state/newChat.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { mirrorSharedModelLists } from "../../state/sharedModelLists.ts";
 import {
   type ComposerSettings,
   composerSettingsAtom,
@@ -801,20 +802,24 @@ function ModelPickerContent() {
       toggleFavorite: (option) => {
         const settings = config?.settings;
         if (target === null || !settings) return;
+        const { environmentId } = target;
+        const patch = {
+          setModelFavorites: modelFavoriteChanges(
+            providers,
+            favorites,
+            { provider: option.selection.instanceId, model: option.selection.model },
+            !favoriteKeys.has(option.key),
+          ),
+          // A first write claims the list, as apps/mobile's migration does.
+          ...(settings.favorites === null ? { migrateModelPreferences: { favorites } } : {}),
+        };
         void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
-          environmentId: target.environmentId,
-          input: {
-            patch: {
-              setModelFavorites: modelFavoriteChanges(
-                providers,
-                favorites,
-                { provider: option.selection.instanceId, model: option.selection.model },
-                !favoriteKeys.has(option.key),
-              ),
-              // A first write claims the list, as apps/mobile's migration does.
-              ...(settings.favorites === null ? { migrateModelPreferences: { favorites } } : {}),
-            },
-          },
+          environmentId,
+          input: { patch },
+        }).then((result) => {
+          if (result._tag === "Success") {
+            void mirrorSharedModelLists(environmentId, result.value, patch, mNow);
+          }
         });
       },
       setOption: (id, value) => {

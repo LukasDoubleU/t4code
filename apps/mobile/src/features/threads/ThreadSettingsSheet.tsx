@@ -93,6 +93,7 @@ import { useSelectedThreadWorktree } from "../../state/use-selected-thread-workt
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
+import { mirrorSharedModelLists } from "../../state/sharedModelLists";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useNewTaskFlow } from "./new-task-flow-provider";
@@ -449,15 +450,14 @@ function ThreadSettingsSessionProvider(
     pendingFavorites.current.set(key, pending);
     setRailChoice(rail);
     void Haptics.selectionAsync();
-    const result = await saveSettings({
-      environmentId: environmentId,
-      input: {
-        patch: {
-          setModelFavorites: modelFavoriteChanges(providers, favorites, row, pending.favorite),
-          ...(currentSettings.favorites === null ? { migrateModelPreferences: { favorites } } : {}),
-        },
-      },
-    });
+    const patch = {
+      setModelFavorites: modelFavoriteChanges(providers, favorites, row, pending.favorite),
+      ...(currentSettings.favorites === null ? { migrateModelPreferences: { favorites } } : {}),
+    };
+    const result = await saveSettings({ environmentId, input: { patch } });
+    if (AsyncResult.isSuccess(result)) {
+      void mirrorSharedModelLists(environmentId, result.value, patch, messages);
+    }
     if (
       AsyncResult.isSuccess(result) &&
       registry.get(environmentServerConfigsAtom).get(environmentId)?.settings.favorites ===

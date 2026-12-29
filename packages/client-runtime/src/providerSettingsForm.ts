@@ -127,6 +127,13 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["Extra arguments for claude.", msg("Extra arguments for claude.")],
   ["From 100,000 to 1,000,000 tokens.", msg("From 100,000 to 1,000,000 tokens.")],
   ["For idle threads over 200,000 tokens.", msg("For idle threads over 200,000 tokens.")],
+  ["Use banked resets automatically", msg("Use banked resets automatically")],
+  [
+    "When a turn hits this account's usage limit, redeem a banked reset that refills it if no other account is ready and the wait is over 6 hours, or if the reset expires within 48 hours. Also lets agents redeem this account's resets.",
+    msg(
+      "When a turn hits this account's usage limit, redeem a banked reset that refills it if no other account is ready and the wait is over 6 hours, or if the reset expires within 48 hours. Also lets agents redeem this account's resets.",
+    ),
+  ],
   ["API key and Agent Platform charge per use.", msg("API key and Agent Platform charge per use.")],
   ["Gemini or Vertex AI express key.", msg("Gemini or Vertex AI express key.")],
   ["The project's ID, not its name.", msg("The project's ID, not its name.")],
@@ -182,7 +189,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ["Automatic", msg({ context: "placeholder, chosen automatically when empty" })`Automatic`],
   ["Registry default", msg("Registry default")],
   ["When you return", msg("When you return")],
-  ["Before the cache expires (beta)", msg("Before the cache expires (beta)")],
+  ["Before the cache expires", msg("Before the cache expires")],
   ["Never", msg({ context: "option, never compact idle threads" })`Never`],
   ["Use default", msg("Use default")],
   ["Google account", msg("Google account")],

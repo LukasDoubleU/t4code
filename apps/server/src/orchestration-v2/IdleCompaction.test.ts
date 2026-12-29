@@ -1035,7 +1035,7 @@ describe("IdleCompactionService", () => {
     const thread = (id: ThreadId) => options.threads.get(id)!;
     const dependencies = Layer.mergeAll(
       Layer.mock(Orchestrator.OrchestratorV2)({
-        streamDomainEvents: Stream.fromQueue(events),
+        streamReactorEvents: () => Stream.fromQueue(events),
         hasUnsettledCheckpointCapture: () => Effect.succeed(false),
         dispatch: (command) =>
           Effect.sync(() => {

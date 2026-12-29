@@ -10967,7 +10967,8 @@ describe("ClaudeAdapter background tasks, wakes, ScheduleWakeup, Monitor, Stop &
         yield* h.startTurn("The server restarted.", { nativeThreadHasTurns: true });
         yield* h.finishTurn("Resumed.");
         assert.lengthOf(h.continuationRequests, wake === "a reply" ? 1 : 0);
-        assert.equal(yield* h.hasPendingBackgroundWork, wake === "a reply");
+        // The finished wake waits only to be shown.
+        assert.isFalse(yield* h.hasPendingBackgroundWork);
         if (wake === "no reply") return;
         yield* h.startWakeTurn("Background task completed.", { providerTurnOrdinal: 2 });
         assert.equal((yield* h.awaitTerminal(2)).status, "completed");

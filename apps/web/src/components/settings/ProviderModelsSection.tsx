@@ -352,7 +352,7 @@ export function ProviderModelsSection({
       }
     >
       {children}
-      <div className="@container/models flex flex-col gap-2 px-3 pb-3 sm:px-4">
+      <div className="@container/models flex flex-col gap-2 px-3 pb-3 not-first:pt-3 sm:px-4">
         {canAddModels && isAdding ? (
           <div
             ref={addFormRef}

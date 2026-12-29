@@ -77,7 +77,7 @@ export async function writeSharedModelList(
 }
 
 /** The lists `patch` changed that all environments share, and the environments that follow them. */
-export function sharedModelListMirrors(
+function sharedModelListMirrors(
   presentations: Presentations,
   sourceId: EnvironmentId,
   saved: ServerSettings,

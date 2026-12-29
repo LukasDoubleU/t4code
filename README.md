@@ -86,11 +86,20 @@ Remove-Item -Recurse 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\
 
 ## Following upstream
 
-T4 Code merges each upstream release rather than rebasing, and drops a change once upstream ships it. Until then it carries these upstream pull requests:
+T4 Code merges each upstream release rather than rebasing, and drops a change once upstream ships it. Until then it carries these upstream pull requests; all but the first are fixes picked from upstream's `main` after `v0.1.18`:
 
-| Change                       | Upstream |
-| ---------------------------- | -------- |
-| Sort threads by last message | `#22032` |
+| Change                                                                          | Upstream |
+| ------------------------------------------------------------------------------- | -------- |
+| Sort threads by last message                                                    | `#22032` |
+| An unreadable thread row no longer keeps the server from starting               | `#65251` |
+| A stored row with damaged JSON no longer stops startup recovery                 | `#67506` |
+| Saving works again after the SQLite writer thread stops                         | `#66908` |
+| A missing-credits error no longer snoozes the thread or blocks other models     | `#61707` |
+| Delegated results are kept while background work blocks the parent              | `#66328` |
+| A parent agent no longer misses a finished task after a failed steer            | `#66800` |
+| Delegated threads stay open until Claude answers a finished command             | `#67849` |
+| An interrupted `/compact` is retried and queued messages go out after a restart | `#67005` |
+| Scrolling to the end of a long thread no longer crashes                         | `#67181` |
 
 Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default. Since `v0.1.17` upstream updates provider CLIs by itself, so T4 Code uses that instead of its own and only turns it on by default. The same goes for the tray since `v0.1.18`, which replaces the closed `#19176` T4 Code carried.
 

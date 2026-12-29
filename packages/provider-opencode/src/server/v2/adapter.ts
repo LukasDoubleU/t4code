@@ -736,10 +736,12 @@ const isUsageLimit = (error: {
 const quotaOf = (error: {
   readonly type: string;
   readonly status?: number | undefined;
+  readonly response?: { readonly body?: string | undefined } | undefined;
 }): OrchestrationV2ProviderQuota | undefined =>
   error.status === 402
     ? "out_of_credit"
-    : error.type === "provider.quota" || error.type === "provider.rate-limit"
+    : error.type === "provider.quota" ||
+        (error.type === "provider.rate-limit" && !isServerFault(error.response?.body))
       ? "exhausted"
       : undefined;
 

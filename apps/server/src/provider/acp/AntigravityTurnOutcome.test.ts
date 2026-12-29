@@ -342,6 +342,7 @@ describe("watchAntigravityPromptOutcome", () => {
           message: "insufficient credit balance, add credits to continue",
           code: "402",
           retryable: false,
+          quota: "out_of_credit",
         }),
       );
       // A prompt the watchdog retired keeps an absolute reset time but drops a relative one.

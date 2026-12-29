@@ -116,7 +116,11 @@ const environmentThreads = (
         } as never),
       sendToThread: (input) =>
         Ref.update(sends, (sent) => [...sent, input.threadId]).pipe(
-          Effect.as({ run: { id: run, status: "running" }, delivery: "started" } as never),
+          Effect.as({
+            run: { id: run, status: "running" },
+            delivery: "started",
+            dispatch: { sequence: 1, storedEvents: [] },
+          } as never),
         ),
       waitForThread: (input) =>
         Effect.succeed({

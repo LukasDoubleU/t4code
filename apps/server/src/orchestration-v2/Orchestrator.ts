@@ -15393,7 +15393,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Run ${command.runId} is not queued.`,
       });
     }
-    const projection = yield* loadProjectionForCommand(command, ["messages", "runs", "turnItems"], {
+    const projection = yield* loadProjectionForCommand(command, ["messages", "turnItems"], {
       messageIds: [queuedRun.userMessageId],
       messageRoles: ["user"],
       firstUserMessageItemForMessageId: queuedRun.userMessageId,
@@ -15426,7 +15426,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: "A guest's message cannot be edited. Cancel it instead.",
       });
     }
-    const modelSelection = command.modelSelection ?? queuedRunModelSelection(projection, queuedRun);
+    const modelSelection =
+      command.modelSelection ??
+      queuedRunModelSelection({ ...projection, runs: [queuedRun] }, queuedRun);
     yield* ensureGoalCommandSupported(
       command,
       { text: command.text, attachments: command.attachments ?? queuedMessage.attachments },

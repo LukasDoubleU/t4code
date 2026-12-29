@@ -1854,16 +1854,16 @@ describe("MessagesTimeline agent messages", () => {
       title: "Review the migration",
       label: "Laptop",
     };
-    await using screen = await renderTimeline([
-      message(AGENT_MESSAGE, { createdBy: "agent", creationSource: "mcp", sentFrom }),
-    ]);
-    const row = screen.button(/^Review the migration · Laptop/);
-    expect(row.textContent).toContain("Review finished");
+    const onOpenThread = vi.fn();
+    await using screen = await renderTimeline(
+      [message(AGENT_MESSAGE, { createdBy: "agent", creationSource: "mcp", sentFrom })],
+      { onOpenThread },
+    );
+    await click(screen.button("Review the migration · Laptop"));
+    expect(onOpenThread).toHaveBeenLastCalledWith(sentFrom.threadId, sentFrom.environmentId);
 
-    await click(row);
+    await click(screen.button("Review finished"));
     expect(screen.text()).toContain("drops the index");
-    // This client is not connected to the laptop, so the sender does not open from here.
-    expect(screen.text()).not.toContain("Open thread");
   });
 
   it("reveals a find match inside a folded agent message", async () => {

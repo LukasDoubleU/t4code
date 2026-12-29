@@ -1,9 +1,6 @@
 {
   "upstream": "pingdotgg/t3code",
   "issue": 13,
-  "base": "v0.1.17",
-  "carried": [
-    { "name": "Tray", "issue": 2, "pulls": { "19176": "closed" } },
-    { "name": "Last-message sort", "issue": 8, "pulls": { "22032": "closed" } }
-  ]
+  "base": "v0.1.18",
+  "carried": [{ "name": "Last-message sort", "issue": 8, "pulls": { "22032": "closed" } }]
 }

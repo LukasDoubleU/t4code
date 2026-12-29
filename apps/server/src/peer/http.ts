@@ -1,11 +1,12 @@
 import {
-  EnvironmentHttpApi,
   EnvironmentHttpForbiddenError,
   EnvironmentHttpInternalServerError,
   EnvironmentHttpUnauthorizedError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentConnectHttp";
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
@@ -80,6 +81,13 @@ export const layer = HttpApiBuilder.group(
               PeerClientPairingRefused: (error) =>
                 Effect.fail(new EnvironmentHttpForbiddenError({ message: error.message })),
             }),
+            Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, () =>
+              Effect.fail(
+                new EnvironmentHttpUnauthorizedError({
+                  message: "Only a linked environment's session is accepted here.",
+                }),
+              ),
+            ),
             Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (cause) =>
               Effect.logError("Could not mint a client pairing for a linked environment.", {
                 cause,

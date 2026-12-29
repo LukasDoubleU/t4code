@@ -16,9 +16,13 @@ import {
   type ComposerTrigger,
   collapseExpandedComposerCursor,
   composerSubmissionIntentForKey,
+  isComposerMenuShown,
 } from "../../composer-logic";
 import { promptSuggestionToAccept } from "./usePromptSuggestion";
-import { type EnvironmentContextRecord, type ThreadContextRecord } from "@t3tools/contracts";
+import type {
+  EnvironmentContextRecord,
+  ThreadContextRecord,
+} from "@t3tools/contracts/composerContext";
 import { composerTargetKey } from "../../composerDraftStore";
 import {
   type ComposerListEdit,
@@ -266,9 +270,7 @@ export function composerCommandKeyHandler(input: {
         key === "ArrowRight")
         ? resolveActiveComposerTrigger().trigger
         : null;
-    // An emoji query without matches shows no menu, so its keys keep their usual meaning.
-    const menuIsActive =
-      trigger !== null && (trigger.kind !== "emoji" || composerMenuItemsRef.current.length > 0);
+    const menuIsActive = isComposerMenuShown(trigger, composerMenuItemsRef.current.length);
     if (key === "Escape") {
       if (event.isComposing || event.keyCode === 229) return false;
       if (!menuIsActive && promptSuggestion !== null && promptRef.current.length === 0) {

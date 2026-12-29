@@ -22,10 +22,9 @@ import { connectionStatusText } from "@t3tools/client-runtime/connection";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import {
   ArrowLeftIcon,
   CheckIcon,

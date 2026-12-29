@@ -5,9 +5,10 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { createThreadTailAtoms } from "@t3tools/client-runtime/state/thread-tail";
-import type { OrchestrationV2ThreadTailMessage } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadTailMessage } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { threadTailRefreshKey } from "../components/experts/ExpertsFeed.logic";
 import { connectionAtomRuntime } from "../connection/runtime";

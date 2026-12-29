@@ -4,13 +4,10 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ServerSettings,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings, ServerSettingsPatch } from "@t3tools/contracts/settings";
 import {
   hasSharedModelList,
   modelListInstanceIds,

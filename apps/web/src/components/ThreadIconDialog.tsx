@@ -1,4 +1,4 @@
-import type { ProjectIconOverride } from "@t3tools/contracts";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
 import { useGT } from "gt-react";
 import { lazy, Suspense, useEffect } from "react";
 import { create } from "zustand";

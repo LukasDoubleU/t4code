@@ -1,4 +1,5 @@
 import { assert, it } from "@effect/vitest";
+import type { AssistantPassage } from "@t3tools/contracts/assistantCitations";
 import {
   CommandId,
   EnvironmentId,
@@ -6,17 +7,17 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
-  type AssistantPassage,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2MessageReaction,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2MessageReaction,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   serializeAssistantCitation,
   serializeAssistantReplyReference,

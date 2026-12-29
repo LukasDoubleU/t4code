@@ -1,4 +1,5 @@
-import type { AssistantCitation, ResponseContextRecord } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import type { ResponseContextRecord } from "@t3tools/contracts/composerContext";
 import {
   assistantCitationLabel,
   serializeAssistantCitation,

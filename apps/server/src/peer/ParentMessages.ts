@@ -1,7 +1,6 @@
+import { type EnvironmentId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { linkOriginIsFenced } from "@t3tools/contracts/orchestrationV2";
 import {
-  type EnvironmentId,
-  linkOriginIsFenced,
-  MessageId,
   OrchestratorMcpFailure,
   type OrchestratorMcpParentMessage,
   type OrchestratorMcpParentMessageAck,
@@ -9,8 +8,7 @@ import {
   type OrchestratorMcpThreadSendResult,
   type OrchestratorMcpThreadWaitInput,
   type OrchestratorMcpThreadWaitResult,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

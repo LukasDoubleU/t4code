@@ -3,11 +3,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   ProviderFallbackEntry,
   ProviderFallbackEntryState,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";

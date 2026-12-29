@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type ProviderFallbackEntry } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderFallbackEntry } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { moveEntry, withBudgetField } from "./ProviderFallbackSettings.logic";

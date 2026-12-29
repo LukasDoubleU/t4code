@@ -1,12 +1,12 @@
 import {
   type SourceControlAppAccess,
   type SourceControlAppAccessInput,
-  SourceControlSignInError,
   type SourceControlSignInInput,
   type SourceControlSignInPrompt,
   type SourceControlSignInResult,
   type SourceControlStarredInput,
-} from "@t3tools/contracts";
+  SourceControlSignInError,
+} from "@t3tools/contracts/sourceControl";
 import { isForkReleaseVersion } from "@t3tools/shared/cliRelease";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

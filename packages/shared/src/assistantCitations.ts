@@ -6,7 +6,7 @@ import {
   ASSISTANT_REPLY_EXCERPT_LENGTH,
   AssistantCitation,
   AssistantReplyReference,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -182,13 +182,7 @@ export function serializeAssistantReplyReference(reference: AssistantReplyRefere
 export function assistantCitationLabel(citation: AssistantCitation): string {
   const preview = (citation.comment?.trim() || citation.text).replace(/\s+/g, " ");
   if (preview.length <= 64) return preview;
-  let end = 64;
-  const previous = preview.charCodeAt(end - 1);
-  const next = preview.charCodeAt(end);
-  if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-    end -= 1;
-  }
-  return `${preview.slice(0, end)}…`;
+  return `${preview.slice(0, splitsSurrogatePair(preview, 64) ? 63 : 64)}…`;
 }
 
 export function serializeAssistantCitation(citation: AssistantCitation): string {
@@ -327,37 +321,6 @@ export function expandAssistantCitationsForProvider(
   return parts.filter((part) => part.length > 0).join("\n\n");
 }
 
-function escapeMarkdownText(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/[\\`*_[\]{}()#+.!|~-]/g, "\\$&");
-}
-
-export function renderAssistantCitationsAsText(prompt: string): string {
-  const matches = collectAssistantReferences(prompt);
-  let text = "";
-  let cursor = 0;
-  for (const match of matches) {
-    if (match.kind === "reply") {
-      text += `${prompt.slice(cursor, match.start)}Replying to “${escapeMarkdownText(match.reference.excerpt)}”\n\n`;
-      cursor = match.end;
-      continue;
-    }
-    const quote = escapeMarkdownText(match.citation.text);
-    text += `${prompt.slice(cursor, match.start)}\n\n> Assistant quote:\n${quote
-      .split("\n")
-      .map((line) => `> ${line}`)
-      .join("\n")}\n\n`;
-    if (match.citation.comment !== undefined) {
-      text += `Comment: ${escapeMarkdownText(match.citation.comment)}\n\n`;
-    }
-    cursor = match.end;
-  }
-  return text + prompt.slice(cursor);
-}
-
 export type AssistantTextSelector = {
   readonly text: string;
   readonly start: number;
@@ -421,15 +384,7 @@ export function findAssistantCitationText(
     normalized.slice(Math.max(0, start - prefix.length), start) === prefix &&
     normalized.slice(end, end + suffix.length) === suffix;
 
-  let match =
-    Number.isSafeInteger(selector.start) &&
-    Number.isSafeInteger(selector.end) &&
-    selector.start >= 0 &&
-    selector.end - selector.start === quote.length &&
-    normalized.slice(selector.start, selector.end) === quote &&
-    matchesContext(selector.start, selector.end)
-      ? { start: selector.start, end: selector.end }
-      : null;
+  let match: { start: number; end: number } | null = null;
   let onlyQuote: { start: number; end: number } | null = null;
   let quoteCount = 0;
 
@@ -442,7 +397,7 @@ export function findAssistantCitationText(
     quoteCount += 1;
     onlyQuote = { start, end };
     if (!matchesContext(start, end)) continue;
-    if (match !== null && match.start !== start) return null;
+    if (match !== null) return null;
     match = { start, end };
   }
 

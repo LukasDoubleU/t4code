@@ -1,4 +1,6 @@
-import { type ProjectId, type ServerSettings, type SettingsSecretValue } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import type { SourceControlDriverInstance } from "@t3tools/source-control-core/server/driver";
 import { ProjectCredential } from "@t3tools/source-control-core/server/ProjectCredential";

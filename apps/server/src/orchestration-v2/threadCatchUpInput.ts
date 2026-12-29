@@ -1,3 +1,4 @@
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import {
   isOrchestrationV2MessageFromAnotherAgent,
   type OrchestrationV2AttentionRequest,
@@ -5,8 +6,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
-  type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 /** Turn items a brief reads besides messages: open requests, failures and edited files. */

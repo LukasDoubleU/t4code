@@ -11,7 +11,7 @@ import {
   threadCatchUpAtom,
   threadCatchUpBasis,
 } from "@t3tools/client-runtime/state/thread-catch-up";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { msg, T, useGT } from "gt-react-native";
 import { memo, useContext, useEffect, useEffectEvent } from "react";
 import { Pressable, View } from "react-native";

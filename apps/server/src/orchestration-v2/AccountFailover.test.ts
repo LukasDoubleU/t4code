@@ -6,19 +6,22 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ProviderFailure,
-  type OrchestrationV2Run,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderResetCredits,
-  type ServerProviderUsageWindow,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ProviderFailure,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProviderResetCredits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -31,7 +34,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -54,6 +57,7 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
+import { BACKGROUND_WORK_REFUSALS } from "./UserFacingErrors.ts";
 import * as ProviderTurnStartTestkit from "./ProviderTurnStartService.testkit.ts";
 
 // The test clock starts at the epoch.
@@ -627,7 +631,7 @@ it.layer(layerRuntime(10))("a turn that hits its account's usage limit", (it) =>
                           new Orchestrator.OrchestratorDispatchError({
                             commandId: command.commandId,
                             commandType: command.type,
-                            cause: Orchestrator.SWITCH_ENDS_BACKGROUND_WORK,
+                            cause: BACKGROUND_WORK_REFUSALS.providerSwitch,
                           }),
                         )
                       : orchestrator.dispatch(command),
@@ -1267,7 +1271,7 @@ it.layer(layerRuntime(10, false, undefined, bankedAccount(24, waitingRedemptions
                             new Orchestrator.OrchestratorDispatchError({
                               commandId: command.commandId,
                               commandType: command.type,
-                              cause: Orchestrator.SWITCH_ENDS_BACKGROUND_WORK,
+                              cause: BACKGROUND_WORK_REFUSALS.providerSwitch,
                             }),
                           )
                         : orchestrator.dispatch(command),

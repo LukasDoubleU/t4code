@@ -1,4 +1,4 @@
-import type { SettingsSecretUnresolvedError } from "@t3tools/contracts";
+import type { SettingsSecretUnresolvedError } from "@t3tools/contracts/settingsSecretValue";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";

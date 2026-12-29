@@ -1,4 +1,4 @@
-import type { AssistantReplyReference } from "@t3tools/contracts";
+import type { AssistantReplyReference } from "@t3tools/contracts/assistantCitations";
 import { serializeAssistantReplyReference } from "@t3tools/shared/assistantCitations";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";

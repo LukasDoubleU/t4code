@@ -1,13 +1,13 @@
+import type { OrchestratorMcpResetCredits } from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
-  OrchestratorMcpResetCredits,
-  ProviderInstanceId,
   ServerProviderResetCreditKind,
   ServerProviderResetCreditOption,
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-  ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
 
 import { windowLimitsModel } from "@t3tools/shared/usageLimits";

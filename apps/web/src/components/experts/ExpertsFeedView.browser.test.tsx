@@ -8,8 +8,8 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadTailMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTailMessage } from "@t3tools/contracts/orchestrationV2";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";

@@ -1,13 +1,12 @@
+import type { AssistantCitation, AssistantPassage } from "@t3tools/contracts/assistantCitations";
 import type {
-  AssistantCitation,
-  AssistantPassage,
   EnvironmentId,
   MessageId,
-  OrchestrationV2ProjectedTurnItem,
-  ScopedThreadRef,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { useGT, useMessages } from "gt-react";
 import { PlayIcon, ThumbsDownIcon, ThumbsUpIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";

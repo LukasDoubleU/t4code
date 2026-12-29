@@ -1,13 +1,14 @@
 import type { MessageTimeStyle, TimestampFormat } from "@t3tools/contracts/settings";
-import { useSyncExternalStore } from "react";
-
-import { cn } from "~/lib/utils";
 import {
-  formatChatTimestampTooltip,
-  formatDayAwareTimestamp,
   formatRelativeTimeLabel,
   msUntilRelativeTimeChange,
-} from "../../timestampFormat";
+} from "@t3tools/client-runtime/relative-time";
+import { useMessages } from "gt-react";
+import { useSyncExternalStore } from "react";
+
+import type { MessageResolver } from "~/i18n/messages";
+import { cn } from "~/lib/utils";
+import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
 
@@ -15,10 +16,11 @@ export function messageTimeLabel(
   isoDate: string,
   style: MessageTimeStyle,
   timestampFormat: TimestampFormat,
+  resolve: MessageResolver,
   nowMs: number = Date.now(),
 ): string {
   return style === "relative"
-    ? formatRelativeTimeLabel(isoDate, nowMs)
+    ? formatRelativeTimeLabel(isoDate, resolve, nowMs)
     : formatDayAwareTimestamp(isoDate, timestampFormat, nowMs);
 }
 
@@ -46,12 +48,13 @@ export function MessageTime(props: {
   timestampFormat: TimestampFormat;
   className?: string;
 }) {
+  const messages = useMessages();
   const { isoDate, style, timestampFormat } = props;
   const label = useSyncExternalStore(
     style === "relative"
       ? (onChange) => subscribeToRelativeTimeChanges(isoDate, onChange)
       : NO_CHANGES,
-    () => messageTimeLabel(isoDate, style, timestampFormat),
+    () => messageTimeLabel(isoDate, style, timestampFormat, messages),
   );
   return (
     <SharedTooltipTrigger

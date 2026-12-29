@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { AssistantReference } from "@t3tools/shared/assistantCitations";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { create } from "zustand";

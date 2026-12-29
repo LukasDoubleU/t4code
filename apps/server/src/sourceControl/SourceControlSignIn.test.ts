@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { SourceControlDriverInstance } from "@t3tools/source-control-core/server/driver";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

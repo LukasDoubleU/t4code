@@ -1,8 +1,6 @@
-import {
-  threadMemoryFilePath,
-  type FilesystemEntryMetadata,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { FilesystemEntryMetadata } from "@t3tools/contracts/filesystem";
+import { threadMemoryFilePath } from "@t3tools/contracts/threadMemory";
 import { msg, part, plural } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

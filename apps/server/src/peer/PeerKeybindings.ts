@@ -1,13 +1,13 @@
+import { EnvironmentHttpApi } from "@t3tools/contracts/environmentHttp";
+import type { KeybindingsConfigError } from "@t3tools/contracts/keybindings";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 import {
-  EnvironmentHttpApi,
-  managedCapabilityDenial,
-  type KeybindingsConfigError,
   type PeerLinkKeybindingsCopyResult,
   type PeerLinkKeybindingsInput,
   type PeerLinkKeybindingsPreview,
   type PeerLinkKeybindingsSnapshot,
   PeerLinkError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

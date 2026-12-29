@@ -4,15 +4,14 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  type AssistantCitation,
-  type AssistantPassage,
-  type EnvironmentId,
-  type OrchestrationV2MessageReactionEmoji,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import type { AssistantCitation, AssistantPassage } from "@t3tools/contracts/assistantCitations";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2MessageReactionEmoji,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { msg, useGT, useMessages } from "gt-react";
 import { PlayIcon, ReplyIcon, ThumbsUpIcon } from "lucide-react";
 import { useState } from "react";

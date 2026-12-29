@@ -147,11 +147,11 @@ export function SidebarSectionHeader(props: {
       <div className="flex items-center gap-0.5">
         <div className="min-w-0 flex-1">
           <CollapsibleSectionHeader
-            data-sidebar-row={`shelf:${shelf}`}
-            onClick={props.toggle.onToggle}
-            expanded={props.toggle.expanded}
+            data-sidebar-row={props.count > 0 ? `shelf:${shelf}` : undefined}
+            onClick={props.count > 0 ? props.toggle.onToggle : undefined}
+            expanded={props.count > 0 ? props.toggle.expanded : undefined}
             tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
-            data-testid={`sidebar-${shelf}-shelf-toggle`}
+            data-testid={props.count > 0 ? `sidebar-${shelf}-shelf-toggle` : undefined}
             accessory={<span className="font-normal tabular-nums">{props.count}</span>}
           >
             {props.label}

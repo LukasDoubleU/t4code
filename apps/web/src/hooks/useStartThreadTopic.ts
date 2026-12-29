@@ -1,5 +1,5 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 
 import { useComposerDraftStore } from "../composerDraftStore";

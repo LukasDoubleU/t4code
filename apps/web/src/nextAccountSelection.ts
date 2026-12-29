@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { createModelSelection } from "@t3tools/shared/model";
 import { collectLimitAccounts, type LimitAccount } from "@t3tools/shared/usageLimits";
 import {
@@ -7,7 +9,7 @@ import {
   rankEnvironmentInstances,
   weeklyModelScopes,
 } from "@t3tools/shared/usageNextAccount";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useLayoutEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 

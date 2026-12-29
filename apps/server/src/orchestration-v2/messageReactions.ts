@@ -1,12 +1,12 @@
+import type { AssistantPassage } from "@t3tools/contracts/assistantCitations";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
 import type {
-  AssistantPassage,
-  MessageId,
   OrchestrationV2ConversationMessage,
   OrchestrationV2MessageReaction,
   OrchestrationV2MessageReactionEmoji,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import {
   assistantReplyExcerpt,
   formatQuoteForProvider,

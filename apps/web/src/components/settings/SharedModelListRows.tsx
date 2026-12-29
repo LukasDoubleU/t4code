@@ -1,10 +1,7 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type SharedModelListScope,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { SharedModelListScope } from "@t3tools/contracts/settings";
 import { modelListInstanceIds, readSharedModelList } from "@t3tools/shared/sharedModelLists";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";

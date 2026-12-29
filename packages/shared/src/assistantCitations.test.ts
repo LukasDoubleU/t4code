@@ -1,12 +1,10 @@
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-  type AssistantCitation,
-  type AssistantReplyReference,
-} from "@t3tools/contracts";
+import type {
+  AssistantCitation,
+  AssistantReplyReference,
+} from "@t3tools/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   assistantCitationsToPlainText,
   assistantReplyExcerpt,
@@ -17,7 +15,6 @@ import {
   formatAssistantReplyHref,
   parseAssistantCitationHref,
   parseAssistantReplyHref,
-  renderAssistantCitationsAsText,
   serializeAssistantCitation,
   serializeAssistantReplyReference,
   withAssistantCitationComment,
@@ -93,7 +90,6 @@ describe("assistant citation references", () => {
       expect(collectAssistantCitations(prompt)).toEqual([]);
       expect(assistantCitationsToPlainText(prompt)).toBe(prompt);
       expect(expandAssistantCitationsForProvider(prompt)).toBe(prompt);
-      expect(renderAssistantCitationsAsText(prompt)).toBe(prompt);
     },
   );
 
@@ -321,12 +317,9 @@ describe("assistant reply references", () => {
     );
   });
 
-  it("leaves the reference out of plain-text previews and names it when rendered as text", () => {
+  it("leaves the reference out of plain-text previews", () => {
     const prompt = `${serializeAssistantReplyReference(reply)} Go with B.`;
 
     expect(assistantCitationsToPlainText(prompt)).toBe(" Go with B.");
-    expect(renderAssistantCitationsAsText(prompt)).toBe(
-      "Replying to “Here is the plan \\(3 steps\\) &amp; a caveat”\n\n Go with B.",
-    );
   });
 });

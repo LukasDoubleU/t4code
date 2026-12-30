@@ -1,9 +1,7 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  type ExecutionEnvironmentDescriptor,
-  managedPolicyDeniedMessage,
-} from "@t3tools/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import { managedPolicyDeniedMessage } from "@t3tools/contracts/managedPolicy";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -11,7 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { Toolkit } from "effect/ai";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ServerConfig from "../config.ts";
 import * as Keybindings from "../keybindings.ts";

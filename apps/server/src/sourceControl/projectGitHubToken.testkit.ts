@@ -1,9 +1,6 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  type OrchestrationV2ThreadShell,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

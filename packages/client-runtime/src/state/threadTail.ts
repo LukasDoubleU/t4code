@@ -1,12 +1,13 @@
-import { OrchestrationV2ThreadTail, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2ThreadTail } from "@t3tools/contracts/orchestrationV2";
 import { THREAD_TAIL_DEFAULT_MESSAGES, threadTailFromRows } from "@t3tools/shared/threadTail";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient } from "effect/http";
-import type { Atom } from "effect/reactivity";
+import * as HttpClient from "effect/http/HttpClient";
+import type * as Atom from "effect/reactivity/Atom";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";

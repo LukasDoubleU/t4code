@@ -4,7 +4,7 @@
 
 T4 Code is a personal fork of [T3 Code](https://github.com/pingdotgg/t3code), the open-source GUI for Claude Code, Codex and other coding agents. It is built for running many agents across several machines and subscriptions: threads that reach across machines, an app that keeps running in the tray, a sidebar made for long-lived threads, and a hint which account to use next.
 
-It is based on upstream `v0.1.17` and follows upstream releases. Releases have Windows builds and a headless server for Linux.
+It is based on upstream `v0.1.18` and follows upstream releases. Releases have Windows builds and a headless server for Linux.
 
 > [!NOTE]
 > T4 Code is not affiliated with T3 Tools or the T3 Code team. Please don't report its problems upstream.
@@ -50,7 +50,7 @@ It is based on upstream `v0.1.17` and follows upstream releases. Releases have W
 
 **Windows desktop**
 
-- Keeps running in the tray when the window closes; **Quit** in the tray menu stops it.
+- Keeps running in the tray when the window closes, unless you turn that off in **Settings → Labs**; **Quit** in the tray menu stops it.
 - Its own name and icon, and Catppuccin (Mocha and Latte, Rosewater accent) as the default theme.
 - Updates come from this repository's releases, on a single track: there is no Nightly to switch to, and a switch another T3 Code app starts is refused.
 
@@ -68,7 +68,7 @@ It is based on upstream `v0.1.17` and follows upstream releases. Releases have W
 
 From a clone, `pwsh -File scripts/t4/install-t4.ps1` does the same in one step: it checks the download against `SHA256SUMS`, quits the app, backs up your data and installs. Each release also has the `t3` command-line tool as `t3-<version>-win32-x64.zip`.
 
-Versions read `0.1.18-t4.N`: the upstream patch after the base, plus the fork's build number.
+Versions read `0.1.19-t4.N`: the upstream patch after the base, plus the fork's build number.
 
 ### Linux server
 
@@ -86,14 +86,22 @@ Remove-Item -Recurse 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\
 
 ## Following upstream
 
-T4 Code merges each upstream release rather than rebasing, and drops a change once upstream ships it. Until then it carries these upstream pull requests:
+T4 Code merges each upstream release rather than rebasing, and drops a change once upstream ships it. Until then it carries these upstream pull requests; all but the first are fixes picked from upstream's `main` after `v0.1.18`:
 
-| Change                       | Upstream |
-| ---------------------------- | -------- |
-| Tray                         | `#19176` |
-| Sort threads by last message | `#22032` |
+| Change                                                                          | Upstream |
+| ------------------------------------------------------------------------------- | -------- |
+| Sort threads by last message                                                    | `#22032` |
+| An unreadable thread row no longer keeps the server from starting               | `#65251` |
+| A stored row with damaged JSON no longer stops startup recovery                 | `#67506` |
+| Saving works again after the SQLite writer thread stops                         | `#66908` |
+| A missing-credits error no longer snoozes the thread or blocks other models     | `#61707` |
+| Delegated results are kept while background work blocks the parent              | `#66328` |
+| A parent agent no longer misses a finished task after a failed steer            | `#66800` |
+| Delegated threads stay open until Claude answers a finished command             | `#67849` |
+| An interrupted `/compact` is retried and queued messages go out after a restart | `#67005` |
+| Scrolling to the end of a long thread no longer crashes                         | `#67181` |
 
-Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default. Since `v0.1.17` upstream updates provider CLIs by itself, so T4 Code uses that instead of its own and only turns it on by default.
+Linked environments (`#16653` and its stack), project folders (`#21039`) and the fixes T4 Code picked from upstream's `main` shipped in `v0.1.4`, and the Antigravity and resume fixes it carried from `main` (`#39822`, `#40154`, `#40764`) shipped in `v0.1.12`, so T4 Code now uses upstream's code for them. Since `v0.1.16` upstream keeps linked environments on, so T4 Code no longer changes their default. Since `v0.1.17` upstream updates provider CLIs by itself, so T4 Code uses that instead of its own and only turns it on by default. The same goes for the tray since `v0.1.18`, which replaces the closed `#19176` T4 Code carried.
 
 Everything else is a fork patch, tracked in this repository's issues. A daily workflow comments on the upkeep issue (#13) when upstream publishes a release or a carried pull request changes state.
 

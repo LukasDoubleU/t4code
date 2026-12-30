@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderThreadId, RunId, ThreadId } from "@t3tools/contracts";
+import { ProviderThreadId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type { AgentMemoryPressure } from "@t3tools/shared/AgentScope";

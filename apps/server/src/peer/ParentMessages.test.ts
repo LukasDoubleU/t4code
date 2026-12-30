@@ -1,14 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  EnvironmentId,
-  type OrchestrationV2LinkOrigin,
-  type OrchestratorMcpParentMessageAck,
-  type OrchestratorMcpThreadWaitInput,
-  type OrchestratorMcpThreadWaitResult,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestratorMcpParentMessageAck,
+  OrchestratorMcpThreadWaitInput,
+  OrchestratorMcpThreadWaitResult,
+} from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { expect, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

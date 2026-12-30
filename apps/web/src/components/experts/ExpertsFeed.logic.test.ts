@@ -5,9 +5,11 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2ThreadTailMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadShell,
+  OrchestrationV2ThreadTailMessage,
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

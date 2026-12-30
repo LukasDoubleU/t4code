@@ -1,5 +1,9 @@
-import type { OrchestrationV2Actor, OrchestrationV2ThreadCatchUp } from "@t3tools/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2ThreadCatchUp,
+} from "@t3tools/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 /**
  * The thread state a brief was written from: its items and what waits on the user. A brief whose

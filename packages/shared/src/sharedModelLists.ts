@@ -2,9 +2,8 @@ import {
   defaultInstanceIdForDriver,
   type ProviderDriverKind,
   ProviderInstanceId,
-  type ServerSettings,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerSettings, ServerSettingsPatch } from "@t3tools/contracts/settings";
 
 import { readCustomModelEntries } from "./model.ts";
 

@@ -1,11 +1,11 @@
 import "./composer-markdown-math";
-import type { ClientSettings } from "@t3tools/contracts/settings";
 import type {
   AssistantCitation,
   AssistantReplyReference,
-  EnvironmentId,
-  ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
+import type { ClientSettings } from "@t3tools/contracts/settings";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import type { ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
 import {
@@ -19,6 +19,11 @@ import {
   type ComposerTrigger as SharedComposerTrigger,
   type ComposerTriggerKind as SharedComposerTriggerKind,
 } from "@t3tools/shared/composerTrigger";
+import type { ComposerContextReferenceOccurrence } from "@t3tools/shared/composerContextReferences";
+import {
+  continueComposerTrigger,
+  resolveActiveComposerTrigger,
+} from "@t3tools/client-runtime/composer-editor/trigger-continuation";
 import {
   splitPromptIntoComposerSegments,
   type ComposerPromptSegment,
@@ -34,8 +39,25 @@ export type ComposerTriggerKind = SharedComposerTriggerKind | "emoji";
 export type ComposerTrigger = Omit<SharedComposerTrigger, "kind"> & {
   kind: ComposerTriggerKind;
 };
-export type ComposerSlashCommand = "model" | "side" | "btw" | "clear" | "fork";
+export type ComposerSlashCommand =
+  | "model"
+  | "secret"
+  | "side"
+  | "btw"
+  | "clear"
+  | "fork"
+  | "wrapped";
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
+
+/**
+ * Past a space, an `@` search that no name fits may be prose, so it shows no menu and owns no keys.
+ * An emoji query without matches does not either.
+ */
+export function isComposerMenuShown(trigger: ComposerTrigger | null, itemCount: number): boolean {
+  if (trigger === null) return false;
+  if (itemCount > 0) return true;
+  return trigger.kind !== "emoji" && (trigger.kind !== "path" || !/\s/u.test(trigger.query));
+}
 
 export function isPathSuggestionCurrent(
   searchTarget: ComposerPathSearchTarget,
@@ -47,7 +69,8 @@ export function isPathSuggestionCurrent(
     trigger?.kind === "path" &&
     searchTarget.environmentId === environmentId &&
     searchTarget.cwd === cwd &&
-    searchTarget.query === trigger.query.trim()
+    // Past a space the menu only offers names that contain the query, whichever search found them.
+    (searchTarget.query === trigger.query.trim() || /\s/u.test(trigger.query))
   );
 }
 
@@ -82,6 +105,28 @@ export function replyReferenceRemoval(prompt: string, source: string): PromptEdi
     start: match.start,
     end: prompt[match.end] === " " ? match.end + 1 : match.end,
     text: "",
+  };
+}
+
+/**
+ * What else a send-and-next chord means in the same thread. A key bound only to send-and-next
+ * means nothing else and always leaves.
+ */
+export function sendAndNextChordMeanings(
+  input: Parameters<typeof composerSubmissionIntentForKey>[0],
+): { readonly sendsQueuedMessage: boolean; readonly followsUp: boolean } {
+  const sendsQueuedMessage =
+    resolveShortcutCommand(input.event, input.keybindings, {
+      ...(input.platform === undefined ? {} : { platform: input.platform }),
+      // The queued row resolves the chord it shows with this same context. Left out, editableFocus
+      // would be read from the focused composer.
+      context: { terminalFocus: false, editableFocus: false },
+    }) === "thread.steerQueuedMessage";
+  return {
+    sendsQueuedMessage,
+    followsUp:
+      sendsQueuedMessage ||
+      composerSubmissionIntentForKey({ ...input, isRunning: true }) === "alternate",
   };
 }
 
@@ -229,10 +274,11 @@ export function collapseExpandedComposerCursor(
   text: string,
   cursorInput: number,
   literalText = false,
+  contextReferences?: ReadonlyArray<ComposerContextReferenceOccurrence>,
 ): number {
   if (literalText) return clampCursor(text, cursorInput);
   const expandedCursor = clampCursor(text, cursorInput);
-  const segments = splitPromptIntoComposerSegments(text);
+  const segments = splitPromptIntoComposerSegments(text, contextReferences);
   if (segments.length === 0) {
     return expandedCursor;
   }
@@ -279,6 +325,51 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
   if (CLOSED_SHORTCODE_PATTERN.test(text.slice(tokenStart, cursor))) return null;
   if (trigger !== null && isInsideMarkdownCode(text, tokenStart)) return null;
   return detectEmojiTrigger(text, tokenStart, cursor) ?? trigger;
+}
+
+/** `continueComposerTrigger` plus the emoji menu, which opens and closes with its own token. */
+export function continueTrigger(input: {
+  readonly previous: {
+    readonly text: string | null;
+    readonly cursor: number;
+    readonly trigger: ComposerTrigger | null;
+  } | null;
+  readonly text: string;
+  readonly cursor: number;
+}): ComposerTrigger | null {
+  const { previous, text, cursor } = input;
+  const direct = detectComposerTrigger(text, cursor);
+  if (direct?.kind === "emoji") return direct;
+  const shared = continueComposerTrigger({
+    previous: previous && { ...previous, trigger: withoutEmojiTrigger(previous.trigger) },
+    text,
+    cursor,
+  });
+  // A closed `:shortcode:` opens no skill menu.
+  return direct === null && shared?.kind === "skill" ? null : shared;
+}
+
+/** `resolveActiveComposerTrigger` plus the emoji menu. */
+export function resolveOpenTrigger(
+  active: ComposerTrigger | null,
+  text: string,
+  cursor: number,
+): ComposerTrigger | null {
+  if (active === null) return null;
+  const direct = detectComposerTrigger(text, cursor);
+  if (active.kind === "emoji" || direct?.kind === "emoji") {
+    return direct?.kind === active.kind && direct.rangeStart === active.rangeStart ? direct : null;
+  }
+  const shared = resolveActiveComposerTrigger(withoutEmojiTrigger(active), text, cursor);
+  return direct === null && shared?.kind === "skill" ? null : shared;
+}
+
+const isSharedTrigger = (trigger: ComposerTrigger): trigger is SharedComposerTrigger =>
+  trigger.kind !== "emoji";
+
+/** The same trigger object for the shared menus, null for the emoji menu. */
+export function withoutEmojiTrigger(trigger: ComposerTrigger | null): SharedComposerTrigger | null {
+  return trigger !== null && isSharedTrigger(trigger) ? trigger : null;
 }
 
 const CLOSED_SHORTCODE_PATTERN = /^:[a-z0-9_+-]+:$/iu;

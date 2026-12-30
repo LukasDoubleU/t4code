@@ -17,12 +17,9 @@ import {
   agentMessageSenderLabel,
   resolveUserMessagePresentation,
 } from "@t3tools/client-runtime/user-message";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type OrchestrationV2ThreadTailMessage,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTailMessage } from "@t3tools/contracts/orchestrationV2";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { Link } from "@tanstack/react-router";
 import {

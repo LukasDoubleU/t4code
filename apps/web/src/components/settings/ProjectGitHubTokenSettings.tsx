@@ -1,9 +1,9 @@
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { SecretReference } from "@t3tools/contracts/secretReference";
 import {
-  AuthSettingsWriteScope,
   isSecretReference,
-  type SecretReference,
   type SettingsSecretValue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settingsSecretValue";
 import { T, useGT } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";

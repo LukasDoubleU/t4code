@@ -1,14 +1,10 @@
+import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { IDLE_COMPACTION_TEXT, isUserPinnedThread } from "@t3tools/contracts/orchestrationV2";
+import { type ScheduledTask, scheduledTaskThreadMode } from "@t3tools/contracts/scheduledTask";
 import {
-  CommandId,
-  IDLE_COMPACTION_TEXT,
-  isUserPinnedThread,
-  MessageId,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
-  scheduledTaskThreadMode,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -26,6 +22,7 @@ import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
 import { idleCompactionWindow, MAKE_UP_MAX_IDLE_MS } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import { isTerminalRunStatus } from "./ThreadManagementService.ts";
 
 // Timers stall while the machine sleeps on most platforms, the wall clock does not: a long wait
@@ -34,10 +31,21 @@ const CLOCK_CHECK_MS = 60_000;
 // A make-up compaction holds its turn in the queue until its run ends, or at most this long.
 const MAKE_UP_HOLD_MS = 10 * 60_000;
 
+function continuesThread(task: ScheduledTask, threadId: ThreadId): boolean {
+  return task.enabled && task.threadId === threadId && scheduledTaskThreadMode(task) === "continue";
+}
+
+/** When this task next continues the thread's conversation, or null. */
+function nextRunInThreadMs(task: ScheduledTask, threadId: ThreadId): number | null {
+  if (!continuesThread(task, threadId) || task.nextRunAt === null) return null;
+  const nextRunMs = Date.parse(task.nextRunAt);
+  return Number.isFinite(nextRunMs) ? nextRunMs : null;
+}
+
 /**
- * Sends `/compact` as a visible turn in the window `idleCompactionWindow` names, or at once when
- * the scheduled task that sent the turn fires again after the cache expires. A slot missed while
- * the machine slept or the server was stopped is made up later, one thread at a time.
+ * Sends `/compact` as a visible turn in the window `idleCompactionWindow` names, or at once after
+ * a scheduled run when the next task to continue the thread runs after the cache expires. A slot
+ * missed while the machine slept or the server was stopped is made up later, one thread at a time.
  */
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -48,9 +56,10 @@ export const make = Effect.gen(function* () {
   const makeUpRuns = new Map<MessageId, Deferred.Deferred<void>>();
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const backgroundCompactions = yield* BackgroundCompactions;
+  const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
 
-  /** When the scheduled task that sent this run fires again in the same session, or null. */
-  const nextScheduledRunMs = Effect.fn("IdleCompactionService.nextScheduledRunMs")(function* (
+  /** When the task behind this message next continues the thread, or null to not compact for it. */
+  const scheduledContinuation = Effect.fn("IdleCompactionService.scheduledContinuation")(function* (
     threadId: ThreadId,
     userMessageId: MessageId,
   ) {
@@ -59,16 +68,12 @@ export const make = Effect.gen(function* () {
     );
     if (message?.scheduledTaskId === undefined) return null;
     const task = yield* scheduledTasks.findSettled(message.scheduledTaskId);
-    if (
-      task === null ||
-      !task.enabled ||
-      task.threadId !== threadId ||
-      scheduledTaskThreadMode(task) !== "continue" ||
-      task.nextRunAt === null
-    )
-      return null;
-    const nextRunMs = Date.parse(task.nextRunAt);
-    return Number.isFinite(nextRunMs) ? nextRunMs : null;
+    // A one-time task can already be gone when its turn completes.
+    if (task === null) return { nextRunMs: null };
+    if (!continuesThread(task, threadId)) return null;
+    const nextRunMs = nextRunInThreadMs(task, threadId);
+    // Only a one-time task is finished without a next run; a webhook can fire again at any time.
+    return nextRunMs === null && task.schedule.type !== "once" ? null : { nextRunMs };
   });
 
   const compactWhenDue = Effect.fn("IdleCompactionService.compactWhenDue")(
@@ -109,6 +114,7 @@ export const make = Effect.gen(function* () {
           ],
           {
             messageRunIds: [runId],
+            turnItemTypes: ["command_execution", "dynamic_tool", "subagent"],
             turnItemStatuses: ["pending", "running", "waiting"],
             // The latest run, active runs that hold background work, and rolled-back runs whose
             // items it ignores.
@@ -166,22 +172,31 @@ export const make = Effect.gen(function* () {
         ) {
           window = idleCompactionWindow(records, nowMs, mode, { compactNearLimit: false, makeUp });
         }
-        // The next scheduled run would miss the cache, so compact while it is warm.
-        const nextRunMs =
-          latestRun?.id === runId
-            ? yield* nextScheduledRunMs(threadId, latestRun.userMessageId)
+        // The next scheduled run would miss the cache, so compact while it is warm, unless
+        // this run's own native background work is still running.
+        const scheduled =
+          latestRun?.id === runId && !latestRun.freshContext
+            ? yield* scheduledContinuation(threadId, latestRun.userMessageId)
             : null;
         const cacheSlot =
-          nextRunMs === null
+          scheduled === null
             ? null
             : idleCompactionWindow(records, nowMs, "beforeCacheExpires", {
                 compactNearLimit: false,
               });
-        const compactNow =
-          nextRunMs !== null &&
+        let compactNow = false;
+        if (
           cacheSlot?.runId === runId &&
           cacheSlot.reason === "beforeCacheExpires" &&
-          nextRunMs > cacheSlot.cacheExpiresMs;
+          !cacheSlot.hasNativeBackgroundWork &&
+          (scheduled?.nextRunMs == null || scheduled.nextRunMs > cacheSlot.cacheExpiresMs)
+        ) {
+          // Another task may still reuse the warm cache, or be the only one left to continue.
+          const { tasks } = yield* scheduledTasks.list();
+          const nextRuns = tasks.flatMap((task) => nextRunInThreadMs(task, threadId) ?? []);
+          compactNow =
+            nextRuns.length > 0 && nextRuns.every((runMs) => runMs > cacheSlot.cacheExpiresMs);
+        }
         if (!compactNow && window?.runId !== runId) return;
         if (!compactNow && window !== null && nowMs < window.startMs) {
           let wallMs = nowMs;
@@ -218,6 +233,23 @@ export const make = Effect.gen(function* () {
           yield* makeUps.takeScoped(1);
           queued = true;
           continue;
+        }
+        // An owed wake is about to start its own run; a /compact now would get ahead of it.
+        if ((compactNow ? cacheSlot : window)?.hasNativeBackgroundWork) {
+          const providerThread = records.providerThreads.find(
+            (candidate) => candidate.id === records.thread.activeProviderThreadId,
+          );
+          const session =
+            providerThread?.providerSessionId == null
+              ? Option.none()
+              : yield* providerSessions.get(providerThread.providerSessionId);
+          if (
+            providerThread !== undefined &&
+            Option.isSome(session) &&
+            session.value.owesBackgroundWake !== undefined &&
+            (yield* session.value.owesBackgroundWake(providerThread))
+          )
+            return;
         }
         const messageId = MessageId.make(`idle-compact:${threadId}:${runId}`);
         const dispatch = orchestrator.dispatch({
@@ -262,7 +294,7 @@ export const make = Effect.gen(function* () {
     yield* forkParked(
       Effect.gen(function* () {
         yield* Effect.forkScoped(
-          Stream.runForEach(orchestrator.streamDomainEvents, (event) => {
+          Stream.runForEach(orchestrator.streamReactorEvents("lifecycle"), (event) => {
             if (event.type !== "run.updated" || !isTerminalRunStatus(event.payload.status))
               return Effect.void;
             const makeUpRun = makeUpRuns.get(event.payload.userMessageId);

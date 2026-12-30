@@ -1,4 +1,5 @@
-import type { MessageId, OrchestrationV2ConversationMessage, ThreadId } from "@t3tools/contracts";
+import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
 import {
   collectAssistantCitations,
   collectAssistantReplyReferences,

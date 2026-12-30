@@ -5,11 +5,9 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadTailMessage,
-  ServerConfig,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTailMessage } from "@t3tools/contracts/orchestrationV2";
+import type { ServerConfig } from "@t3tools/contracts/server";
 
 import { resolveSidebarThreadSection } from "../Sidebar.logic";
 

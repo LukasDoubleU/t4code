@@ -4,8 +4,8 @@ import {
   RunId,
   RuntimeRequestId,
   TrimmedNonEmptyString,
-  type OrchestrationV2RunOrigin,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2RunOrigin } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
 

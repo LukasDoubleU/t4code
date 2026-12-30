@@ -1,13 +1,13 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  type OrchestrationV2ProviderTurn,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   ThreadId,
-  threadMemoryFilePath,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProviderTurn } from "@t3tools/contracts/orchestrationV2";
+import { threadMemoryFilePath } from "@t3tools/contracts/threadMemory";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

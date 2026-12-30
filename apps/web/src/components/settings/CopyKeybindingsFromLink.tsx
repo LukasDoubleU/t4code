@@ -3,7 +3,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, PeerLinkKeybindingsPreview } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PeerLinkKeybindingsPreview } from "@t3tools/contracts/peerLink";
 import { T, part, plural, useGT, useMessages } from "gt-react";
 import { CopyIcon } from "lucide-react";
 import { useId, useState } from "react";

@@ -1,4 +1,5 @@
-import { MessageId, type OrchestrationV2Run, type RunId } from "@t3tools/contracts";
+import { MessageId, type RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 
 const PREFIX = "message:account-failover:";
 

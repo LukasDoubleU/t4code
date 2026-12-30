@@ -1,16 +1,16 @@
+import type { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2ProviderFailure,
+  OrchestrationV2ProviderTurn,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
-  type ModelSelection,
-  type OrchestrationV2ProviderFailure,
-  type OrchestrationV2ProviderTurn,
-  type ProjectId,
   type ProviderFallbackEntryStatus,
   type ProviderFallbackStatus,
-  type ProviderInstanceId,
-  type RunId,
-  type ServerProvider,
-  type ThreadId,
   resolveProjectProviderInstanceEnabled,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -22,7 +22,7 @@ import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
-import type { HttpClient } from "effect/http";
+import type * as HttpClient from "effect/http/HttpClient";
 
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";

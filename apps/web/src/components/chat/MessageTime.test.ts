@@ -1,4 +1,5 @@
-import { MessageId, RunId } from "@t3tools/contracts";
+import { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import { mSource } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { ChatMessage } from "../../types";
@@ -17,22 +18,30 @@ const MINUTE_MS = 60_000;
 
 describe("messageTimeLabel", () => {
   it("reads relative from just now to days", () => {
-    expect(messageTimeLabel(SENT_AT, "relative", "24-hour", SENT_AT_MS + 30_000)).toBe("just now");
-    expect(messageTimeLabel(SENT_AT, "relative", "24-hour", SENT_AT_MS + 10 * MINUTE_MS)).toBe(
-      "10m ago",
-    );
-    expect(messageTimeLabel(SENT_AT, "relative", "24-hour", SENT_AT_MS + 3 * 60 * MINUTE_MS)).toBe(
-      "3h ago",
+    expect(messageTimeLabel(SENT_AT, "relative", "24-hour", mSource, SENT_AT_MS + 30_000)).toBe(
+      "just now",
     );
     expect(
-      messageTimeLabel(SENT_AT, "relative", "24-hour", SENT_AT_MS + 2 * 24 * 60 * MINUTE_MS),
+      messageTimeLabel(SENT_AT, "relative", "24-hour", mSource, SENT_AT_MS + 10 * MINUTE_MS),
+    ).toBe("10m ago");
+    expect(
+      messageTimeLabel(SENT_AT, "relative", "24-hour", mSource, SENT_AT_MS + 3 * 60 * MINUTE_MS),
+    ).toBe("3h ago");
+    expect(
+      messageTimeLabel(
+        SENT_AT,
+        "relative",
+        "24-hour",
+        mSource,
+        SENT_AT_MS + 2 * 24 * 60 * MINUTE_MS,
+      ),
     ).toBe("2d ago");
   });
 
   it("reads the time of day as the clock choice", () => {
     const sentAt = new Date(2026, 9, 21, 14, 5).toISOString();
     const sameDay = new Date(2026, 9, 21, 18, 0).getTime();
-    expect(messageTimeLabel(sentAt, "clock", "24-hour", sameDay)).toBe("14:05");
+    expect(messageTimeLabel(sentAt, "clock", "24-hour", mSource, sameDay)).toBe("14:05");
   });
 });
 
@@ -56,11 +65,11 @@ describe("subscribeToRelativeTimeChanges", () => {
       expect(onChange).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(onChange).toHaveBeenCalledTimes(1);
-      expect(messageTimeLabel(SENT_AT, "relative", "24-hour")).toBe("1m ago");
+      expect(messageTimeLabel(SENT_AT, "relative", "24-hour", mSource)).toBe("1m ago");
 
       vi.advanceTimersByTime(MINUTE_MS);
       expect(onChange).toHaveBeenCalledTimes(2);
-      expect(messageTimeLabel(SENT_AT, "relative", "24-hour")).toBe("2m ago");
+      expect(messageTimeLabel(SENT_AT, "relative", "24-hour", mSource)).toBe("2m ago");
       expect(vi.getTimerCount()).toBe(1);
 
       unsubscribe();
@@ -77,7 +86,7 @@ describe("subscribeToRelativeTimeChanges", () => {
       expect(onChange).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(onChange).toHaveBeenCalledTimes(1);
-      expect(messageTimeLabel(SENT_AT, "relative", "24-hour")).toBe("2h ago");
+      expect(messageTimeLabel(SENT_AT, "relative", "24-hour", mSource)).toBe("2h ago");
       unsubscribe();
     });
   });

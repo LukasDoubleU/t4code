@@ -1,11 +1,8 @@
 import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-  TurnItemId,
   type AssistantCitation,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
   collectAssistantCitations,
   expandAssistantCitationsForProvider,

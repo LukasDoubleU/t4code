@@ -2,8 +2,8 @@ import {
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   type AssistantCitation,
   type AssistantPassage,
-  type TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assistantCitations";
+import type { TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

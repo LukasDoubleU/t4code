@@ -41,6 +41,7 @@ function CandidateRow({
   reason,
   where,
   now,
+  badgeText,
   pick = false,
 }: {
   readonly candidate: NextAccountCandidate;
@@ -48,6 +49,7 @@ function CandidateRow({
   readonly reason: string;
   readonly where: string | null;
   readonly now: number;
+  readonly badgeText: string | undefined;
   readonly pick?: boolean;
 }) {
   const { account, session, weekly, status } = candidate;
@@ -60,7 +62,7 @@ function CandidateRow({
             {rank}
           </span>
         )}
-        <AccountAvatar account={account} />
+        <AccountAvatar account={account} badgeText={badgeText} />
         <span className="flex min-w-0 flex-col">
           <AccountName
             account={account}
@@ -92,6 +94,7 @@ function NextAccountGroup({
   showLabel,
   describe,
   where,
+  badgeTextOf,
   now,
 }: {
   readonly driver: LimitAccount["driver"];
@@ -99,6 +102,7 @@ function NextAccountGroup({
   readonly showLabel: boolean;
   readonly describe: (candidate: NextAccountCandidate) => string;
   readonly where: (candidate: NextAccountCandidate) => string | null;
+  readonly badgeTextOf: (account: LimitAccount) => string | undefined;
   readonly now: number;
 }) {
   const gt = useGT();
@@ -131,6 +135,7 @@ function NextAccountGroup({
             rank={1}
             reason={describe(pick)}
             where={where(pick)}
+            badgeText={badgeTextOf(pick.account)}
             now={now}
             pick
           />
@@ -169,6 +174,7 @@ function NextAccountGroup({
                 rank={candidate.status.kind === "ready" ? ranked.indexOf(candidate) + 1 : null}
                 reason={describe(candidate)}
                 where={where(candidate)}
+                badgeText={badgeTextOf(candidate.account)}
                 now={now}
               />
             </li>
@@ -185,9 +191,11 @@ function NextAccountGroup({
  */
 export function UsageNextAccount({
   accounts,
+  badgeTextOf,
   now,
 }: {
   readonly accounts: readonly LimitAccount[];
+  readonly badgeTextOf: (account: LimitAccount) => string | undefined;
   readonly now: number;
 }) {
   const gt = useGT();
@@ -305,6 +313,7 @@ export function UsageNextAccount({
           showLabel={groups.length > 1}
           describe={describe}
           where={where}
+          badgeTextOf={badgeTextOf}
           now={now}
         />
       ))}

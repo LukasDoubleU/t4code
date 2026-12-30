@@ -10,7 +10,8 @@ import {
   threadCatchUpAtom,
   threadCatchUpBasis,
 } from "@t3tools/client-runtime/state/thread-catch-up";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { NewspaperIcon, XIcon } from "lucide-react";
 import { memo, useContext, useEffect, useEffectEvent } from "react";

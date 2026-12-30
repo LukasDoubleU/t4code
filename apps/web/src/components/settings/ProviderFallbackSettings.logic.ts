@@ -2,7 +2,7 @@ import type {
   ProviderFallbackBudget,
   ProviderFallbackEntry,
   ProviderFallbackEntryStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";

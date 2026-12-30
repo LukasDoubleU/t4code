@@ -1,20 +1,18 @@
+import type { ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isUserPinnedThread,
-  threadMemoryFileName,
-  threadMemoryFilePath,
   type OrchestrationV2AppThread,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2ProviderTurnTokenUsage,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { threadMemoryFileName, threadMemoryFilePath } from "@t3tools/contracts/threadMemory";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import type { PlatformError } from "effect/PlatformError";
+import type * as PlatformError from "effect/PlatformError";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -142,12 +140,17 @@ export class ThreadMemory extends Context.Service<
      * Moves a thread's memory file and its backups to another thread, so only
      * that thread writes them from now on.
      */
-    readonly handOver: (from: ThreadId, to: ThreadId) => Effect.Effect<void, PlatformError>;
+    readonly handOver: (
+      from: ThreadId,
+      to: ThreadId,
+    ) => Effect.Effect<void, PlatformError.PlatformError>;
     /**
      * Keeps a copy of the memory file when it differs from the newest one
      * kept, and says whether it did.
      */
-    readonly recordTurn: (threadId: ThreadId) => Effect.Effect<MemoryTurnRecord, PlatformError>;
+    readonly recordTurn: (
+      threadId: ThreadId,
+    ) => Effect.Effect<MemoryTurnRecord, PlatformError.PlatformError>;
   }
 >()("t3/memory/ThreadMemory") {}
 

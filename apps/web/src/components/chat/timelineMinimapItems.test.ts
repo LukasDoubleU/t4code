@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import {
   formatComposerContextReference,
@@ -12,6 +12,7 @@ import {
 } from "./MessagesTimeline.logic";
 import {
   groupTimelineMinimapItems,
+  markdownPlainText,
   resolveTimelineMinimapPreview,
   type TimelineMinimapItem,
   type TimelineMinimapMark,
@@ -187,6 +188,7 @@ describe("resolveTimelineMinimapPreview", () => {
     });
     expect(preview?.userText).toBe("Run the tests first.");
     expect(preview?.assistantText).toBe("Done. The cache is cold. [!TIP] Keep this.");
+    expect(markdownPlainText("> \\[!NOTE\\]\n> Literal.")).toBe("[!NOTE] Literal.");
   });
   it("runs the text inside inline HTML together, as the reply shows it", () => {
     const preview = turnPreview({
@@ -313,5 +315,41 @@ describe("resolveTimelineMinimapPreview", () => {
       ],
     });
     expect(preview?.assistantText).toBe("Term One. Two.");
+  });
+
+  it("keeps task list markers, as copied text does", () => {
+    const preview = turnPreview({
+      id: "turn-1",
+      firstItemIndex: 0,
+      items: [
+        {
+          id: "turn-1",
+          userAuthored: true,
+          rowIndex: 0,
+          userText: "- [x] Ship it\n- [ ] Tell people",
+          assistantText: "- [x] Tests\n\n- [ ] Docs",
+        },
+      ],
+    });
+    expect(preview?.userText).toBe("[x] Ship it [ ] Tell people");
+    expect(preview?.assistantText).toBe("[x] Tests [ ] Docs");
+  });
+
+  it("keeps adjacent badge labels apart, linked or not", () => {
+    const preview = turnPreview({
+      id: "turn-1",
+      firstItemIndex: 0,
+      items: [
+        {
+          id: "turn-1",
+          userAuthored: true,
+          rowIndex: 0,
+          userText: null,
+          assistantText:
+            "[![build](https://x/b.svg)](https://x/ci)[![coverage](https://x/c.svg)](https://x/cov)![](https://x/e.svg)![license](https://x/l.svg)",
+        },
+      ],
+    });
+    expect(preview?.assistantText).toBe("build coverage license");
   });
 });

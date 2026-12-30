@@ -1,8 +1,6 @@
-import type {
-  ModelSelection,
-  OrchestrationV2ProviderFailure,
-  ProviderFallbackEntry,
-} from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderFallbackEntry } from "@t3tools/contracts/settings";
 
 import * as DateTime from "effect/DateTime";
 

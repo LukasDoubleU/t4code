@@ -1,12 +1,11 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { linkOriginIsFenced } from "@t3tools/contracts/orchestrationV2";
 import {
-  type EnvironmentId,
-  linkOriginIsFenced,
   OrchestratorMcpFailure,
-  type OrchestratorMcpEnvironmentLinksResult,
   OrchestratorMcpThreadInterruptInput,
   OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadListInput,
-  type OrchestratorMcpThreadListItem,
+  type OrchestratorMcpThreadListRow,
   OrchestratorMcpThreadListResult,
   OrchestratorMcpThreadReadInput,
   type OrchestratorMcpParentMessageAck,
@@ -15,11 +14,10 @@ import {
   OrchestratorMcpThreadWaitInput,
   OrchestratorMcpThreadWaitResult,
   type OrchestratorMcpUnlistedEnvironment,
-  type PeerLinkError,
-  type PeerLinkSummary,
-  RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+  type OrchestratorMcpEnvironmentLinksResult,
+} from "@t3tools/contracts/orchestratorMcp";
+import type { PeerLinkError, PeerLinkSummary } from "@t3tools/contracts/peerLink";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -107,7 +105,7 @@ export class PeerForwarding extends Context.Service<
       input: OrchestratorMcpThreadListInput,
     ) => Effect.Effect<
       {
-        readonly threads: ReadonlyArray<OrchestratorMcpThreadListItem>;
+        readonly threads: ReadonlyArray<OrchestratorMcpThreadListRow>;
         readonly total: number;
         readonly unlisted: ReadonlyArray<OrchestratorMcpUnlistedEnvironment>;
       },

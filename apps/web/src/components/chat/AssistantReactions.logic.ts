@@ -1,14 +1,12 @@
+import type { AssistantReplyReference } from "@t3tools/contracts/assistantCitations";
+import type { MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  AssistantReplyReference,
-  MessageId,
   OrchestrationV2MessageReactionEmoji,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-  ScopedThreadRef,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
   assistantReplyExcerpt,

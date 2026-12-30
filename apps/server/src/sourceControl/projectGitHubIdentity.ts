@@ -1,4 +1,7 @@
-import type { ProjectGitHubIdentity, ProjectGitHubIdentityInput } from "@t3tools/contracts";
+import type {
+  ProjectGitHubIdentity,
+  ProjectGitHubIdentityInput,
+} from "@t3tools/contracts/projectGitHubToken";
 import { ProjectCredential } from "@t3tools/source-control-core/server/ProjectCredential";
 import * as GitHubClient from "@t3tools/source-control-github/shared/definition";
 import * as Context from "effect/Context";

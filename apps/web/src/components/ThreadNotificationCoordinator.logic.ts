@@ -41,13 +41,12 @@ export interface ThreadNotificationState extends ThreadNotificationObservation {
 export function observeThreadNotification(thread: EnvironmentThreadShell): ThreadNotificationState {
   let status = resolveThreadListStatus(thread);
   if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
+  // A side chat's requests notify through its parent.
   const statusNeedsUser =
-    status === "input" ||
-    status === "action" ||
-    status === "request" ||
-    status === "approval" ||
     status === "failed" ||
-    status === "limited";
+    status === "limited" ||
+    (thread.lineage.sideChat !== true &&
+      (status === "input" || status === "action" || status === "request" || status === "approval"));
   const requestId = statusNeedsUser ? resolveBackgroundThreadRequest(thread).requestId : null;
   const asked = thread.attention ?? null;
   const completed = status === "ready" && thread.latestRun?.status === "completed";

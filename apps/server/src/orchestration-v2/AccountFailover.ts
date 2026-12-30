@@ -1,19 +1,21 @@
 import {
   CommandId,
+  type ProjectId,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
   isListedThreadLineage,
-  type ModelSelection,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProviderFailure,
   type OrchestrationV2Run,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
-  type ProjectId,
-  type ProviderInstanceId,
-  resolveProjectProviderInstanceEnabled,
-  type RunId,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import {
   latestExecutedRun,
   latestRootProviderFailure,
@@ -61,6 +63,7 @@ import { isNativeMaintenanceCommand } from "./CommandPolicy.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+import { BACKGROUND_WORK_REFUSALS } from "./UserFacingErrors.ts";
 
 type MessageDispatch = Extract<OrchestrationV2ServerCommand, { readonly type: "message.dispatch" }>;
 
@@ -412,7 +415,7 @@ export class AccountFailoverReactor extends Context.Service<
 // Switching accounts would end the used-up account's background work; the move waits for it.
 const endsBackgroundWork = (error: Orchestrator.OrchestratorV2Error) =>
   error._tag === "OrchestratorDispatchError" &&
-  error.cause === Orchestrator.SWITCH_ENDS_BACKGROUND_WORK;
+  error.cause === BACKGROUND_WORK_REFUSALS.providerSwitch;
 
 const triggerReason = (
   failure: OrchestrationV2ProviderFailure | null,

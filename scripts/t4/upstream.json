@@ -1,9 +1,23 @@
 {
   "upstream": "pingdotgg/t3code",
   "issue": 13,
-  "base": "v0.1.17",
+  "base": "v0.1.18",
   "carried": [
-    { "name": "Tray", "issue": 2, "pulls": { "19176": "closed" } },
-    { "name": "Last-message sort", "issue": 8, "pulls": { "22032": "closed" } }
+    { "name": "Last-message sort", "issue": 8, "pulls": { "22032": "closed" } },
+    {
+      "name": "Fixes from main",
+      "issue": 211,
+      "pulls": {
+        "61707": "merged",
+        "65251": "merged",
+        "66328": "merged",
+        "66800": "merged",
+        "66908": "merged",
+        "67005": "merged",
+        "67181": "merged",
+        "67506": "merged",
+        "67849": "merged"
+      }
+    }
   ]
 }
